@@ -113,9 +113,10 @@ def unc_price(tid, year, mint=""):
     """Numista's uncirculated price (USD) for the issue of this year (and mint, if given).
     Returns a dict to store on the item. Never raises for 'no price': the reason is kept so
     the app can show it. Response shapes are from Numista's documentation, not a live check."""
-    year = str(year or "").strip()
     now = time.time()
-    if not re.fullmatch(r"\d{4}", year):
+    m = re.search(r"\b(1[6-9]\d\d|20\d\d)\b", str(year or ""))
+    year = m.group(1) if m else ""
+    if not year:
         return {"unc": None, "msg": "Add a year to the coin to get its Numista price.", "ts": now}
     data = _get("/types/%d/issues" % tid, lang="en")
     rows = data if isinstance(data, list) else (data.get("issues") if isinstance(data, dict) else None) or []

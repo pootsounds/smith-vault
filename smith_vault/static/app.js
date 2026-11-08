@@ -347,7 +347,7 @@ document.addEventListener('click',e=>{
   if(t.id==='spRefresh')spRefreshNow();
   if(t.id==='nsearch')nSearch();
   if(t.id==='nunlink'){formNid=0;formNtitle='';drawNumistaForm()}
-  const np=t.closest('[data-npick]');if(np){formNid=+np.dataset.npick;formNtitle=np.dataset.ntitle||'';if(!$('name').value.trim()&&formNtitle)$('name').value=formNtitle;$('nres').innerHTML='';drawNumistaForm();$('nyear').focus();if($('kind').value==='bullion')guessBullion(formNid);else if($('kind').value==='coin')guessCoin(formNid,formNtitle)}
+  const np=t.closest('[data-npick]');if(np){formNid=+np.dataset.npick;formNtitle=np.dataset.ntitle||'';if(!$('name').value.trim()&&formNtitle)$('name').value=formNtitle;$('nres').innerHTML='';drawNumistaForm();if(searchYear){if($('kind').value==='coin'){if(!$('year').value)$('year').value=searchYear}else $('nyear').value=searchYear}$('nyear').focus();if($('kind').value==='bullion')guessBullion(formNid);else if($('kind').value==='coin')guessCoin(formNid,formNtitle)}
   if(t.id==='reloadBtn')reloadApp();
   if(t.id==='bootretry')boot();
   if(t.id==='lookBtn'){closeMenu();$('ldlg').showModal()}
@@ -415,8 +415,10 @@ function drawNumistaForm(){
   const n=settings.numista||{};$('nhint').textContent=n.configured?'':'Add your Numista key in Data and security to use this.';$('nsearch').disabled=!n.configured;
   $('nlinked').innerHTML=formNid?`Linked to Numista N#${formNid}${formNtitle?', '+esc(formNtitle):''}. <button type="button" class="lnkbtn" id="nunlink">Unlink</button>`:'';
 }
+let searchYear='';
 async function nSearch(){
-  const q=$('nq').value.trim();if(q.length<2)return;$('nres').innerHTML='<p class="note">Searching…</p>';
+  const raw=$('nq').value.trim(),ym=raw.match(/\b(1[6-9]\d\d|20\d\d)\b/);searchYear=ym?ym[1]:'';
+  const q=(ym&&raw.replace(ym[0],'').replace(/\s+/g,' ').trim().length>=2?raw.replace(ym[0],'').replace(/\s+/g,' ').trim():raw);if(q.length<2)return;$('nres').innerHTML='<p class="note">Searching…</p>';
   try{const r=await api('GET','/api/numista/search?q='+encodeURIComponent(q)+'&category='+($('kind').value==='note'?'banknote':'coin'));
     settings.numista.used=(settings.numista.used||0)+1;
     $('nres').innerHTML=r.length?r.map(t=>`<button type="button" data-npick="${t.id}" data-ntitle="${esc(t.title||'')}">${t.thumbnail&&/^https:\/\/[a-z0-9.-]*numista\.com\//.test(t.thumbnail)?`<img src="${esc(t.thumbnail)}" alt="" loading="lazy">`:''}<span><b>${esc(t.title||'Untitled')}</b><small>N#${t.id} · ${esc(t.issuer||'')} · ${esc(t.years||'')}</small></span></button>`).join(''):'<p class="note">No matches.</p>';

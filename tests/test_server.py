@@ -396,6 +396,11 @@ class NumistaApi(Base):
         s, it2, *_ = self.e.req("POST", "/api/numista/attach", {"id": c2["id"], "nid": 5})
         self.assertIsNone(it2["nprice"]["unc"])
         self.assertIn("1930", it2["nprice"]["msg"])
+        # a year typed with extra text (1923-S) is still understood
+        c3 = dict(COIN, id=COIN["id"] + 6, nid=5, year="1923-S")
+        self.e.req("POST", "/api/sync", {"upsert": [c3]})
+        s, it3, *_ = self.e.req("POST", "/api/numista/attach", {"id": c3["id"], "nid": 5})
+        self.assertEqual(it3["nprice"]["unc"], 123.46)
         # a stale client save does not wipe the stored price
         self.e.req("POST", "/api/sync", {"upsert": [dict(COIN, nid=5, qty=3)]})
         s, st, *_ = self.e.req("GET", "/api/state")
