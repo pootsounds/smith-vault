@@ -501,7 +501,7 @@ function lockNow(){if(!pinHash)return;document.querySelectorAll('dialog[open]').
 let pinFails=0;
 async function tryUnlock(){
   const h=await hashPin($('pin').value);
-  if(h===pinHash){pinFails=0;delete document.documentElement.dataset.locked;$('lock').hidden=true;$('pin').value='';$('pinerr').textContent=''}
+  if(h===pinHash){pinFails=0;$('pin').value='';$('pin').blur();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();delete document.documentElement.dataset.locked;$('lock').hidden=true;$('pinerr').textContent='';window.scrollTo(0,0)}
   else{pinFails++;$('pin').value='';$('pinerr').textContent='That PIN does not match.';await new Promise(r=>setTimeout(r,Math.min(pinFails,5)*400))}
 }
 /* Opens by itself on the last digit. The length is remembered when the PIN is set; for a PIN set before that,

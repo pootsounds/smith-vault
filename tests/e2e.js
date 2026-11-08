@@ -154,6 +154,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('wrong PIN is refused without pressing anything', /does not match/.test(await p.textContent('#pinerr')) && await p.isVisible('#lock'));
     await p.type('#pin', '2468', { delay: 40 }); await p.waitForSelector('#lock', { state: 'hidden', timeout: 5000 });
     ok('right PIN opens on the last digit', true);
+    ok('the PIN box lets go of focus after unlocking', await p.evaluate(() => document.activeElement.id !== 'pin'));
     await p.click('#menuBtn'); await p.click('#dataBtn'); await p.click('[data-pin="off"]'); await p.click('#dclose');
 
     // the menu holds Appearance, Data and Sign out
