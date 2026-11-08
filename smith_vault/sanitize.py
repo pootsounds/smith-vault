@@ -90,9 +90,10 @@ def item(r, taken, now_ms=None, img_fn=media.normalize):
         nimg = clean_nimg(r.get("nimg"))
         if nimg:
             it["nimg"] = nimg
-        ny = txt(r.get("nyear"), 4)
-        if re.fullmatch(r"\d{4}", ny):
-            it["nyear"] = ny
+        if k != "coin":                                   # the general Year box, used for the Numista price
+            y = txt(r.get("year"), 4) or txt(r.get("nyear"), 4)   # nyear: older saves
+            if re.fullmatch(r"\d{4}", y):
+                it["year"] = y
         nprice = clean_nprice(r.get("nprice"))
         if nprice:
             it["nprice"] = nprice

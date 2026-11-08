@@ -58,6 +58,8 @@ def _get(path, **params):
         raise NumistaError("Numista rejected the API key.")
     if r.status == 429:
         raise NumistaError("Numista's request limit was reached.")
+    if r.status == 404:
+        raise NumistaError("Numista has no item with that number.")
     if r.status >= 400:
         raise NumistaError("Numista returned an error (HTTP %d)." % r.status)
     try:
@@ -163,6 +165,8 @@ def bullion_guess(tid):
     """Metal, fine ounces and purity read from a Numista type, to prefill the form.
     Only what can be read with confidence is returned."""
     t = get_type(tid)
+    if not isinstance(t, dict) or not t.get("title"):
+        raise NumistaError("Numista has no item with that number.")
     comp = ((t.get("composition") or {}).get("text") or "").lower()
     out = {"title": t.get("title")}
     for m in ("gold", "silver", "platinum", "palladium"):
@@ -207,7 +211,7 @@ def attach(item_id, tid, force=False):
     cur = next((i for i in db.all_items() if i["id"] == item_id), None)
     if cur:
         try:
-            price = unc_price(tid, cur.get("nyear") or cur.get("year"), cur.get("mint") if cur.get("kind") == "coin" else "")
+            price = unc_price(tid, cur.get("year") or cur.get("nyear"), cur.get("mint") if cur.get("kind") == "coin" else "")
         except NumistaError as e:
             price = {"unc": None, "msg": str(e), "ts": time.time()}
 

@@ -194,11 +194,11 @@ function groupCard(g){
   return `<article class="card" data-id="${rep.id}" style="--c:${META[b][1]}"><div class="art" style="--img:url('${gph(g)}')"></div><h3><button type="button" class="open" data-group="${rep.id}">${esc(groupName(rep))}</button></h3><p>${l1}</p>${l2?`<p>${l2}</p>`:''}<div class="row"><b>${usd2(v)}</b></div><div class="foot"><span class="gain ${d>=0?'g':'l'}" aria-label="${d>=0?'Gain':'Loss'} since purchase">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div></article>`;
 }
 function entryRows(grp){
-  const yr=x=>{const m=String(x.nyear||x.year||x.series||'').match(/\b(1[6-9]\d\d|20\d\d)\b/);return m?+m[1]:9999};
+  const yr=x=>{const m=String(x.year||x.nyear||x.series||'').match(/\b(1[6-9]\d\d|20\d\d)\b/);return m?+m[1]:9999};
   const sorted=[...grp].sort((a,b)=>yr(a)-yr(b)||String(a.date||'').localeCompare(String(b.date||''))||(a.added||0)-(b.added||0));
   return sorted.map(x=>{
     const q=x.qty||1,xv=val(x),xd=xv-(+x.cost||0);
-    const lab=x.kind==='bullion'?`${(x.nyear||x.year)?(x.nyear||x.year)+', ':''}${x.oz} oz, ${(x.purity*100).toFixed(1).replace(/\.0$/,'')}%`:([sdesc(x),x.grade].filter(Boolean).map(esc).join(' · ')||'No date or grade');
+    const lab=x.kind==='bullion'?`${(x.year||x.nyear)?(x.year||x.nyear)+', ':''}${x.oz} oz, ${(x.purity*100).toFixed(1).replace(/\.0$/,'')}%`:([sdesc(x),x.grade].filter(Boolean).map(esc).join(' · ')||'No date or grade');
     return `<button type="button" class="lrow" data-entry="${x.id}"><span><b>${lab}</b><small>Quantity ${q} · Paid ${usd2((+x.cost||0)/q)} each · Worth ${usd2(xv/q)} each${x.nid&&x.nprice?(x.nprice.unc!=null?' (Numista uncirculated)':' · No Numista price: '+esc(x.nprice.msg||'')):''}${x.date?' · Bought '+fmtYmd(x.date):(x.added?' · Added '+fmtDate(x.added):'')}</small></span><span class="lr">${usd2(xv)}${pill(xd)}</span></button>`;
   }).join('');
 }
@@ -295,11 +295,12 @@ function addLike(id){
   if(i.kind==='bullion'){$('metal').value=i.metal;$('purity').value=i.purity;$('oz').value=i.oz;$('qty').value=i.qty||1;$('sbuy').value=i.sbuy||''}
   else if(i.kind==='coin'){$('ctype').value=i.ctype;$('aswx').value=i.ctype==='Other silver coin'?(i.asw||''):'';$('cqty').value=i.qty||1;$('year').value=i.year||'';$('mint').value=i.mint||'';$('grade').value=i.grade||'';$('value').value=i.value||0;$('follow').checked=!!i.follow}
   else{$('series').value=i.series||'';$('grade').value=i.grade||'';$('value').value=i.value||0}
+  if(i.kind!=='coin')$('year').value=i.year||i.nyear||'';
   $('pdate').value=i.date||'';$('dealer').value=i.dealer||'';$('cert').value=i.cert||'';$('loc').value=i.loc||'';$('fnotes').value=i.notes||'';
   $('more').open=!!(i.date||i.dealer||i.cert||i.loc||i.notes||i.sbuy);
-  if(i.nid){formNid=i.nid;formNtitle=i.name||'';drawNumistaForm();$('nyear').value=i.nyear||'';$('nlook').open=true}
+  if(i.nid){formNid=i.nid;formNtitle=i.name||'';drawNumistaForm();$('nlook').open=true}
   fill();$('dtitle').textContent='Add another';$('dlg').showModal();
-  const first=i.kind==='bullion'?($('nyear').closest('details').open?$('nyear'):$('cost')):i.kind==='coin'?$('year'):$('series');first.focus();
+  const first=$('year');first.focus();
 }
 document.addEventListener('click',e=>{
   const t=e.target;
@@ -347,7 +348,7 @@ document.addEventListener('click',e=>{
   if(t.id==='spRefresh')spRefreshNow();
   if(t.id==='nsearch')nSearch();
   if(t.id==='nunlink'){formNid=0;formNtitle='';drawNumistaForm()}
-  const np=t.closest('[data-npick]');if(np){formNid=+np.dataset.npick;formNtitle=np.dataset.ntitle||'';if(!$('name').value.trim()&&formNtitle)$('name').value=formNtitle;$('nres').innerHTML='';drawNumistaForm();if(searchYear){if($('kind').value==='coin'){if(!$('year').value)$('year').value=searchYear}else $('nyear').value=searchYear}$('nyear').focus();if($('kind').value==='bullion')guessBullion(formNid);else if($('kind').value==='coin')guessCoin(formNid,formNtitle)}
+  const np=t.closest('[data-npick]');if(np)pickNumista(+np.dataset.npick,np.dataset.ntitle||'');
   if(t.id==='reloadBtn')reloadApp();
   if(t.id==='bootretry')boot();
   if(t.id==='lookBtn'){closeMenu();$('ldlg').showModal()}
@@ -369,7 +370,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='rfile'&&e.target.files[0])readBackup(e.target.files[0]);
   if(e.target.dataset.g){const t=$('gtype').value,v=e.target.value;gp[t]=gp[t]||{};if(v==='')delete gp[t][e.target.dataset.g];else gp[t][e.target.dataset.g]=+v;save();render()}
 });
-function toggle(){const k=$('kind').value;$('metalRow').hidden=k!=='bullion';$('coinRow').hidden=k!=='coin';$('manualRow').hidden=k==='bullion';$('followWrap').hidden=k!=='coin';$('ymRow').hidden=k!=='coin';$('serLab').hidden=k==='coin';$('certLab').hidden=k==='bullion';$('sbuyLab').hidden=k!=='bullion';fill()}
+function toggle(){const k=$('kind').value;$('metalRow').hidden=k!=='bullion';$('coinRow').hidden=k!=='coin';$('manualRow').hidden=k==='bullion';$('followWrap').hidden=k!=='coin';$('mintLab').hidden=k!=='coin';$('serLab').hidden=k==='coin';$('certLab').hidden=k==='bullion';$('sbuyLab').hidden=k!=='bullion';fill()}
 function fill(){if($('kind').value!=='coin')return;$('aswLab').hidden=$('ctype').value!=='Other silver coin';const p=(gp[$('ctype').selectedOptions[0].text]||{})[gk($('grade').value)],on=$('follow').checked;
   $('hint').textContent=p!=null?(on?'Using your grade price of '+usd2(p)+' each.':'Your table has '+usd2(p)+' for this grade.'):'No saved price for this grade yet. Enter a value, or add one under Grade prices.';
   if(on&&p!=null)$('value').value=p}
@@ -415,9 +416,18 @@ function drawNumistaForm(){
   const n=settings.numista||{};$('nhint').textContent=n.configured?'':'Add your Numista key in Data and security to use this.';$('nsearch').disabled=!n.configured;
   $('nlinked').innerHTML=formNid?`Linked to Numista N#${formNid}${formNtitle?', '+esc(formNtitle):''}. <button type="button" class="lnkbtn" id="nunlink">Unlink</button>`:'';
 }
+function pickNumista(id,title){
+  formNid=id;formNtitle=title;if(!$('name').value.trim()&&title)$('name').value=title;$('nres').innerHTML='';drawNumistaForm();
+  if(searchYear&&!$('year').value)$('year').value=searchYear;$('year').focus();
+  if($('kind').value==='bullion')guessBullion(formNid);else if($('kind').value==='coin')guessCoin(formNid,formNtitle)}
 let searchYear='';
 async function nSearch(){
   const raw=$('nq').value.trim(),ym=raw.match(/\b(1[6-9]\d\d|20\d\d)\b/);searchYear=ym?ym[1]:'';
+  const nm=raw.match(/^(?:n\s*#?|#)\s*(\d{1,9})(?:\s+(\d{4}))?$/i);
+  if(nm){$('nres').innerHTML='<p class="note">Looking up N#'+nm[1]+'…</p>';
+    try{const g=await api('GET','/api/numista/type?id='+nm[1]);settings.numista.used=(settings.numista.used||0)+1;searchYear=nm[2]||'';
+      pickNumista(+nm[1],g.title||'')}catch(e){$('nres').innerHTML='<p class="note errmsg">No item came back from Numista for N#'+esc(nm[1])+'. '+esc(e.message)+'</p>'}
+    return}
   const q=(ym&&raw.replace(ym[0],'').replace(/\s+/g,' ').trim().length>=2?raw.replace(ym[0],'').replace(/\s+/g,' ').trim():raw);if(q.length<2)return;$('nres').innerHTML='<p class="note">Searching…</p>';
   try{const r=await api('GET','/api/numista/search?q='+encodeURIComponent(q)+'&category='+($('kind').value==='note'?'banknote':'coin'));
     settings.numista.used=(settings.numista.used||0)+1;
@@ -442,7 +452,8 @@ function editEntry(id){
   if(i.kind==='bullion'){$('metal').value=i.metal;$('purity').value=i.purity;$('oz').value=i.oz;$('qty').value=i.qty||1;$('sbuy').value=i.sbuy||''}
   else if(i.kind==='coin'){$('ctype').value=i.ctype;$('aswx').value=i.ctype==='Other silver coin'?(i.asw||''):'';$('cqty').value=i.qty||1;$('year').value=i.year||'';$('mint').value=i.mint||'';$('grade').value=i.grade||'';$('value').value=i.value||0;$('follow').checked=!!i.follow}
   else{$('series').value=i.series||'';$('grade').value=i.grade||'';$('value').value=i.value||0}
-  $('nyear').value=i.nyear||'';$('pdate').value=i.date||'';$('dealer').value=i.dealer||'';$('cert').value=i.cert||'';$('loc').value=i.loc||'';$('fnotes').value=i.notes||'';
+  if(i.kind!=='coin')$('year').value=i.year||i.nyear||'';
+  $('pdate').value=i.date||'';$('dealer').value=i.dealer||'';$('cert').value=i.cert||'';$('loc').value=i.loc||'';$('fnotes').value=i.notes||'';
   $('more').open=!!(i.date||i.dealer||i.cert||i.loc||i.notes||i.sbuy);
   fill();$('dtitle').textContent='Edit entry';$('save').textContent='Save changes';$('dlg').showModal();
 }
@@ -455,11 +466,12 @@ $('f').addEventListener('submit',e=>{
   else if(k==='coin'){const o=$('ctype').selectedOptions[0];Object.assign(it,{ctype:o.text,asw:o.text==='Other silver coin'?Math.max(0,+$('aswx').value||0):+o.dataset.asw,year:$('year').value.trim(),mint:$('mint').value.trim().toUpperCase(),series:'',grade:$('grade').value,value:+$('value').value||0,follow:$('follow').checked,qty:+$('cqty').value||1})}
   else Object.assign(it,{series:$('series').value,grade:$('grade').value,value:+$('value').value||0,qty:1});
   const pf=$('photo').files[0],nid=formNid;
-  if(nid){it.nid=nid;const ny=$('nyear').value.trim();if(/^\d{4}$/.test(ny))it.nyear=ny}
+  if(nid)it.nid=nid;
+  if(k!=='coin'){const y=$('year').value.trim();if(/^\d{4}$/.test(y))it.year=y}
   const done=()=>{
     let saved=it,prevNid=0,yrChanged=false;
-    if(eid){const ex=items.find(x=>x.id==eid);if(ex){prevNid=ex.nid||0;yrChanged=(ex.nyear||ex.year||'')!==(it.nyear||it.year||'')||ex.mint!==it.mint;const keep={id:ex.id,added:ex.added,img:it.img||ex.img,sold:ex.sold,nimg:prevNid===nid?ex.nimg:undefined,nprice:prevNid===nid?ex.nprice:undefined};Object.assign(ex,it,keep);
-      if(!ex.img)delete ex.img;if(!ex.sold)delete ex.sold;if(!ex.nprice)delete ex.nprice;if(!ex.nyear)delete ex.nyear;if(!nid){delete ex.nid;delete ex.nimg;delete ex.nprice;delete ex.nyear}else if(!ex.nimg)delete ex.nimg;saved=ex}}
+    if(eid){const ex=items.find(x=>x.id==eid);if(ex){prevNid=ex.nid||0;yrChanged=(ex.year||ex.nyear||'')!==(it.year||'')||ex.mint!==it.mint;const keep={id:ex.id,added:ex.added,img:it.img||ex.img,sold:ex.sold,nimg:prevNid===nid?ex.nimg:undefined,nprice:prevNid===nid?ex.nprice:undefined};Object.assign(ex,it,keep);if(k!=='coin'&&!it.year)delete ex.year;
+      if(!ex.img)delete ex.img;if(!ex.sold)delete ex.sold;if(!ex.nprice)delete ex.nprice;delete ex.nyear;if(!ex.year)delete ex.year;if(!nid){delete ex.nid;delete ex.nimg;delete ex.nprice}else if(!ex.nimg)delete ex.nimg;saved=ex}}
     else items.unshift(it);
     save();if(nid&&(nid!==prevNid||yrChanged))attachNumista(saved.id,nid);
     render();if($('idlg').open&&openId)detail(openId,eid?'entry':openMode);

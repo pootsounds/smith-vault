@@ -362,6 +362,8 @@ class NumistaApi(Base):
                 self.priced = url
                 return httpc.Resp(200, json.dumps({"currency": "USD", "prices": [
                     {"grade": "f", "price": 30}, {"grade": "unc", "price": 123.456}]}).encode(), "")
+            if url.endswith("/types/404"):
+                return httpc.Resp(404, b"{}", "")
             if "/types/5" in url:
                 return httpc.Resp(200, json.dumps({"title": "Peace dollar", "obverse": {
                     "picture": "https://en.numista.com/catalogue/photos/x.jpg", "picture_copyright": "Someone",
@@ -391,7 +393,7 @@ class NumistaApi(Base):
         self.assertTrue(self.priced.endswith("/issues/13/prices"))      # 1923, mint S
         self.assertEqual((it["nprice"]["unc"], it["nprice"]["year"]), (123.46, "1923"))
         # an optional separate year wins, and a year Numista does not list is explained
-        c2 = dict(COIN, id=COIN["id"] + 5, nid=5, nyear="1930")
+        c2 = dict(COIN, id=COIN["id"] + 5, nid=5, year="1930")
         self.e.req("POST", "/api/sync", {"upsert": [c2]})
         s, it2, *_ = self.e.req("POST", "/api/numista/attach", {"id": c2["id"], "nid": 5})
         self.assertIsNone(it2["nprice"]["unc"])
@@ -414,13 +416,19 @@ class NumistaApi(Base):
         self.assertIn("title", g)
         self.assertEqual(self.e.req("GET", "/api/numista/type?id=abc")[0], 400)
 
+    def test_unknown_numista_number_says_so(self):
+        self.e.req("PUT", "/api/settings", {"numista_key": "NKEY"})
+        s, g, *_ = self.e.req("GET", "/api/numista/type?id=404")
+        self.assertNotEqual(s, 200)
+        self.assertIn("no item with that number", json.dumps(g))
+
     def test_bullion_guess_reads_metal_purity_and_ounces(self):
         old = numista.get_type
         try:
             numista.get_type = lambda tid: {"title": "Eagle", "composition": {"text": "Silver (.999)"}, "weight": 31.103}
             g = numista.bullion_guess(7)
             self.assertEqual((g["metal"], g["purity"], g["oz"]), ("silver", 0.999, 1.0))
-            numista.get_type = lambda tid: {"composition": {"text": "Alloy"}, "weight": "x"}
+            numista.get_type = lambda tid: {"title": "x", "composition": {"text": "Alloy"}, "weight": "x"}
             self.assertNotIn("metal", numista.bullion_guess(7))
         finally:
             numista.get_type = old

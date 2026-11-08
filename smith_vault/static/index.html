@@ -108,7 +108,6 @@
     <details id="nlook" class="nlook"><summary>Look up on Numista (optional)</summary>
       <p class="note" id="nhint" style="margin:6px 0"></p>
       <div class="nrow"><input id="nq" placeholder="Peace dollar, 1921" aria-label="Search Numista"><button type="button" class="pbtn" id="nsearch">Search</button></div>
-      <label style="margin-top:8px">Year, for Numista's uncirculated price (optional) <input id="nyear" inputmode="numeric" maxlength="4" placeholder="1923" autocomplete="off"></label>
       <div id="nres" class="nres"></div><p class="note" id="nlinked" style="margin:6px 0 0"></p>
     </details>
     <div class="two" id="metalRow">
@@ -125,9 +124,9 @@
       <label id="aswLab" hidden>Silver in each coin (troy oz) <input id="aswx" type="number" step="0.0001" min="0" placeholder="Example: 0.1808"></label>
     </div>
     <div id="manualRow" hidden>
-      <div class="two" id="ymRow" hidden>
+      <div class="two" id="ymRow">
         <label>Year <input id="year" inputmode="numeric" maxlength="4" placeholder="1923"></label>
-        <label>Mint mark <input id="mint" list="mints" maxlength="2" placeholder="S, D, P, CC"></label><datalist id="mints"><option value="P"><option value="D"><option value="S"><option value="O"><option value="CC"><option value="W"><option value="C"></datalist>
+        <label id="mintLab">Mint mark <input id="mint" list="mints" maxlength="2" placeholder="S, D, P, CC"></label><datalist id="mints"><option value="P"><option value="D"><option value="S"><option value="O"><option value="CC"><option value="W"><option value="C"></datalist>
       </div>
       <div class="two">
         <label id="serLab">Series <input id="series" placeholder="Series 1899"></label>
