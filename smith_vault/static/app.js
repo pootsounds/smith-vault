@@ -194,7 +194,7 @@ function groupCard(g){
     l1=`${pcs} ${pcs===1?'piece':'pieces'} in ${g.length} ${g.length===1?'entry':'entries'}`;
     l2=[yearsText(yearsOf(g)),gradesOf(g).join(', ')].filter(Boolean).map(esc).join(' · ');
   }
-  return `<article class="card" data-id="${rep.id}" style="--c:${META[b][1]}"><div class="art${barOf(g,gph(g))?' bar':''}" style="--img:url('${gph(g)}')"></div><h3><button type="button" class="open" data-group="${rep.id}">${esc(groupName(rep))}</button></h3><p>${l1}</p>${l2?`<p>${l2}</p>`:''}<div class="row"><b>${usd2(v)}</b></div><div class="foot"><span class="gain ${d>=0?'g':'l'}" aria-label="${d>=0?'Gain':'Loss'} since purchase">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div></article>`;
+  return `<article class="card" data-id="${rep.id}" style="--c:${META[b][1]}"><div class="art${arCls(g,gph(g))}" style="--img:url('${gph(g)}')${arSt(g,gph(g))}"></div><h3><button type="button" class="open" data-group="${rep.id}">${esc(groupName(rep))}</button></h3><p>${l1}</p>${l2?`<p>${l2}</p>`:''}<div class="row"><b>${usd2(v)}</b></div><div class="foot"><span class="gain ${d>=0?'g':'l'}" aria-label="${d>=0?'Gain':'Loss'} since purchase">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div></article>`;
 }
 function entryRows(grp){
   const yr=x=>{const m=String(x.year||x.nyear||x.series||'').match(/\b(1[6-9]\d\d|20\d\d)\b/);return m?+m[1]:9999};
@@ -250,9 +250,9 @@ function detail(id,mode){
     return `<p class="credit">Picture from ${lk('https://en.numista.com/catalogue/pieces'+x.nid+'.html','Numista N#'+x.nid)}${n.credit?', © '+lk(n.credit_url,n.credit):''}. ${n.lic_name?'License: '+lk(n.lic_url,n.lic_name):'Numista did not state a license'}.</p>`};
   const picSection=kind=>{
     const isT=kind==='type',has=isT?!!typeImg[groupKey(i)]:!!i.img;
-    return `<section class="sec"><h3 class="lh">Picture</h3><p class="ld">${isT?'Used for the '+esc(name)+' card and this view. Your own picture always takes priority over a Numista image.':'Used for this entry. The card shows the type picture, or the first entry that has its own.'}</p><div class="picrow"><div class="thumb${barOf([i],isT?hp:ph(i))?' bar':''}" style="--img:url('${isT?hp:ph(i)}');--c:${META[b][1]}"></div><div class="picbtns"><label class="btn2">${has?'Replace picture':'Upload a picture'}<input class="sr" type="file" accept="image/*" id="${isT?'picType':'picEntry'}"></label>${has?`<button type="button" class="lnkbtn" data-picclear="${kind}">Remove picture</button>`:''}</div></div>${credit(hp,isT?grp:[i])}</section>`;
+    return `<section class="sec"><h3 class="lh">Picture</h3><p class="ld">${isT?'Used for the '+esc(name)+' card and this view. Your own picture always takes priority over a Numista image.':'Used for this entry. The card shows the type picture, or the first entry that has its own.'}</p><div class="picrow"><div class="thumb${arCls([i],isT?hp:ph(i))}" style="--img:url('${isT?hp:ph(i)}');--c:${META[b][1]}${arSt([i],isT?hp:ph(i))}"></div><div class="picbtns"><label class="btn2">${has?'Replace picture':'Upload a picture'}<input class="sr" type="file" accept="image/*" id="${isT?'picType':'picEntry'}"></label>${has?`<button type="button" class="lnkbtn" data-picclear="${kind}">Remove picture</button>`:''}</div></div>${credit(hp,isT?grp:[i])}</section>`;
   };
-  const head=`<div class="ihead"><div class="iimg${barOf([i],hp)?' bar':''}" style="--img:url('${hp}');--c:${META[b][1]}"></div><div><p>${kindLabel(i)}</p><div class="ival">${usd2(v)}</div>${pill(d)}</div></div>`;
+  const head=`<div class="ihead"><div class="iimg${arCls([i],hp)}" style="--img:url('${hp}');--c:${META[b][1]}${arSt([i],hp)}"></div><div><p>${kindLabel(i)}</p><div class="ival">${usd2(v)}</div>${pill(d)}</div></div>`;
   const facts=`<dl class="facts">${F.map(f=>`<div><dt>${f[0]}</dt><dd>${f[1]}</dd></div>`).join('')}</dl>`;
   const ebay=q=>`<a class="lk" style="margin:0" href="${eb(i.ctype,q)}" target="_blank" rel="noopener">Check eBay sold</a>`;
   if(openMode==='group'){
@@ -726,8 +726,20 @@ const MC={gold:['#f3d77a','#926c1c'],silver:['#f7f9fc','#8a919c'],platinum:['#a9
 const POL=[['all','Numista, then mine','Numista pictures fill in wherever you have not added your own'],['licensed_only','Openly licensed only','Only Numista pictures whose license is stated'],['off','Only my pictures','Never download or show Numista pictures']];
 const gph=g=>typeImg[groupKey(g[0])]||(g.find(x=>x.img)||{}).img||g.map(nimgUrl).find(Boolean)||ph(g[0]);
 const isBar=i=>!!i&&i.kind==='bullion'&&/\b(bars?|ingots?|bricks?)\b/i.test(i.name||'');
-/* A picture is bar-shaped when Numista's picture is clearly wider than tall; the drawn placeholder follows the name. */
-const barOf=(g,url)=>/^data:/.test(url||'')?isBar(g[0]):g.some(x=>{const n=x.nimg;return n&&n.w&&n.h&&n.w/n.h>=1.25&&nimgUrl(x)===url});
+/* A picture gets a frame with its own proportions when it is clearly wider than tall (a bar, a note); coins stay round.
+   The size comes from the server (Numista pictures) or is measured here once the picture loads. */
+const dimsCache=new Map();
+function probe(url){if(dimsCache.has(url))return;dimsCache.set(url,null);const im=new Image();
+  im.onload=()=>{if(im.naturalWidth&&im.naturalHeight){dimsCache.set(url,[im.naturalWidth,im.naturalHeight]);render()}};im.src=url}
+function arOf(g,url){
+  if(!url)return 0;
+  if(/^data:/.test(url))return isBar(g[0])?1.667:0;
+  let w=0,h=0;const x=g.find(y=>y.nimg&&y.nimg.w&&y.nimg.h&&nimgUrl(y)===url);
+  if(x){w=x.nimg.w;h=x.nimg.h}else{const d=dimsCache.get(url);if(d){w=d[0];h=d[1]}else probe(url)}
+  const r=w&&h?w/h:0;return r>=1.12?Math.min(r,2.4):0}
+const barOf=(g,url)=>arOf(g,url)>0;
+const arSt=(g,url)=>{const a=arOf(g,url);return a?';--ar:'+a.toFixed(3):''};
+const arCls=(g,url)=>arOf(g,url)?' bar':'';
 const ph=i=>{if(i.img)return i.img;const t=typeImg[groupKey(i)];if(t)return t;const nu=nimgUrl(i);if(nu)return nu;const c=MC[bucket(i)],d=`<defs><radialGradient id='g' cx='.35' cy='.3' r='.9'><stop offset='0' stop-color='${c[0]}'/><stop offset='1' stop-color='${c[1]}'/></radialGradient></defs>`;
   if(!i.img&&isBar(i))return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'>${d}<polygon points='34,12 166,12 192,44 8,44' fill='${c[0]}'/><rect x='8' y='44' width='184' height='64' rx='6' fill='url(#g)'/><rect x='24' y='56' width='152' height='40' rx='3' fill='none' stroke='${c[1]}' stroke-width='2.5' opacity='.65'/><rect x='46' y='68' width='108' height='5' rx='2' fill='${c[1]}' opacity='.5'/><rect x='64' y='80' width='72' height='5' rx='2' fill='${c[1]}' opacity='.5'/></svg>`).replace(/'/g,'%27');
   const b=i.kind==='note'?`<rect x='14' y='50' width='172' height='100' rx='8' fill='url(#g)'/><rect x='26' y='62' width='148' height='76' rx='4' fill='none' stroke='${c[1]}' stroke-width='2' opacity='.7'/><circle cx='100' cy='100' r='24' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.7'/>`:`<circle cx='100' cy='100' r='96' fill='url(#g)'/><circle cx='100' cy='100' r='84' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.6'/><circle cx='100' cy='100' r='62' fill='none' stroke='${c[1]}' stroke-width='2' opacity='.45'/><path d='M100 60l9 26 27 1-21 17 8 27-23-15-23 15 8-27-21-17 27-1z' fill='${c[1]}' opacity='.6'/>`;

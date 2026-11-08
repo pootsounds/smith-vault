@@ -225,8 +225,8 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 .gsr .gmark{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--panel)}
 .gsr .gtick{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
 
-/* gold and silver bars get a bar-shaped picture instead of a round one */
-.iimg.bar,.thumb.bar{height:50px;border-radius:9px;align-self:center}
-[data-art=corner] .art.bar{height:114px;border-radius:12px;bottom:-40px}
-[data-art=mark] .art.bar{height:156px;border-radius:16px;bottom:-30px}
-[data-art=medal] .art.bar{width:98px;height:59px;border-radius:9px;right:12px;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
+/* wide pictures (bars, notes) get a frame with their own proportions instead of a round one */
+.iimg.bar,.thumb.bar{height:calc(84px / var(--ar,1.667));border-radius:9px;align-self:center}
+[data-art=corner] .art.bar{height:calc(190px / var(--ar,1.667));bottom:calc(-95px / var(--ar,1.667));border-radius:12px}
+[data-art=mark] .art.bar{height:calc(260px / var(--ar,1.667));bottom:calc(-80px / var(--ar,1.667));border-radius:16px}
+[data-art=medal] .art.bar{width:98px;height:calc(98px / var(--ar,1.667));border-radius:9px;right:12px;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
