@@ -21,6 +21,8 @@ const ymOf=s=>{const m=String(s||'').trim().match(/^(\d{4})\s*[-\/ ]?\s*([A-Za-z
 function quietPM(root){(root||document).querySelectorAll('input:not([id^="au"]):not(#user):not(#pass):not(#pass2)').forEach(i=>{
   i.setAttribute('data-bwignore','true');i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');i.setAttribute('data-form-type','other');if(!i.hasAttribute('autocomplete'))i.setAttribute('autocomplete','off')})}
 quietPM();
+/* Keep password boxes out of the page unless one is on screen, so password managers do not mistake the page for a login form. */
+$('ddlg').addEventListener('close',()=>{['spui','numui','updui','authui','lockui'].forEach(id=>{$(id).innerHTML=''})});
 /* server connection */
 const SRCN={goldapicom:'gold-api.com',metalcharts:'MetalCharts',metalpriceapi:'MetalpriceAPI',goldapi:'GoldAPI',custom:'your custom source'};
 let authInfo={mode:'none',username:''};
@@ -501,11 +503,11 @@ async function doRestore(){
 /* app lock */
 let pinHash='',pinLen=0;try{pinHash=localStorage.getItem('vault-pin')||'';pinLen=+localStorage.getItem('vault-pinlen')||0}catch(e){}
 const hashPin=async s=>{try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('vault:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let n=0;for(const c of 'vault:'+s)n=(n*31+c.charCodeAt(0))|0;return 'x'+n}};
-function lockNow(){if(!pinHash)return;document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.documentElement.dataset.locked='1';$('lock').hidden=false;$('pin').value='';$('pinerr').textContent='';setTimeout(()=>$('pin').focus(),30)}
+function lockNow(){if(!pinHash)return;$('pin').type='password';document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.documentElement.dataset.locked='1';$('lock').hidden=false;$('pin').value='';$('pinerr').textContent='';setTimeout(()=>$('pin').focus(),30)}
 let pinFails=0;
 async function tryUnlock(){
   const h=await hashPin($('pin').value);
-  if(h===pinHash){pinFails=0;$('pin').value='';$('pin').blur();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();delete document.documentElement.dataset.locked;$('lock').hidden=true;$('pinerr').textContent='';window.scrollTo(0,0)}
+  if(h===pinHash){pinFails=0;$('pin').value='';$('pin').blur();if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();delete document.documentElement.dataset.locked;$('lock').hidden=true;$('pin').type='text';$('pinerr').textContent='';window.scrollTo(0,0)}
   else{pinFails++;$('pin').value='';$('pinerr').textContent='That PIN does not match.';await new Promise(r=>setTimeout(r,Math.min(pinFails,5)*400))}
 }
 /* Opens by itself on the last digit. The length is remembered when the PIN is set; for a PIN set before that,
