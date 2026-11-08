@@ -650,19 +650,19 @@ const PAL=[['Vault charcoal',{bg:'#141318',panel:'#1c1b21',line:'#33313a',text:'
 ['Emerald study',{bg:'#0e1a15',panel:'#15251e',line:'#2a3f35',text:'#e8efe6',mute:'#93a89b'},'dark'],
 ['Burgundy cellar',{bg:'#1c1014',panel:'#26161b',line:'#43262e',text:'#f1e6e3',mute:'#ad9498'},'dark'],
 ['Walnut and brass',{bg:'#1a130d',panel:'#241b13',line:'#41331f',text:'#efe5d3',mute:'#a8987f'},'dark'],
-['Ivory parchment',{bg:'#f4f0e6',panel:'#fffdf7',line:'#ddd3bc',text:'#2a2619',mute:'#76705f',gold:'#9a7320',gold2:'#6b4f12',silver:'#6c727c',plat:'#2f6fb0',pall:'#7a4fc0',paper:'#b4532a',up:'#3f7d55',down:'#b0303f'},'light'],
+['Ivory parchment',{bg:'#f4f0e6',panel:'#fffdf7',line:'#ddd3bc',text:'#2a2619',mute:'#76705f',gold:'#926c1c',gold2:'#6b4f12',silver:'#6c727c',plat:'#2f6fb0',pall:'#7a4fc0',paper:'#b4532a',up:'#3f7d55',down:'#b0303f'},'light'],
 ['Pearl and silver',L({bg:'#eef0f3',panel:'#fbfcfd',line:'#d3d8e0',text:'#1f2430',mute:'#6a7280'}),'light'],
 ['Sage garden',L({bg:'#eef1e8',panel:'#fafcf6',line:'#d5dcc8',text:'#232a1f',mute:'#6d7762'}),'light'],
 ['Blush linen',L({bg:'#f6ece8',panel:'#fffaf8',line:'#e4d3cc',text:'#2c2020',mute:'#7d6b68'}),'light'],
 ['Sandstone',L({bg:'#ebe0cc',panel:'#f8f1e2',line:'#d4c4a3',text:'#2d2516',mute:'#78694d'}),'light'],
 ['Sky mist',L({bg:'#e9eff6',panel:'#f8fbfe',line:'#cbd7e5',text:'#1c2533',mute:'#66758a'}),'light']];
-function L(o){return Object.assign({gold:'#9a7320',gold2:'#6b4f12',silver:'#6c727c',plat:'#2f6fb0',pall:'#7a4fc0',paper:'#b4532a',up:'#3f7d55',down:'#b0303f'},o)}
+function L(o){return Object.assign({gold:'#926c1c',gold2:'#6b4f12',silver:'#6c727c',plat:'#2f6fb0',pall:'#7a4fc0',paper:'#b4532a',up:'#3f7d55',down:'#b0303f'},o)}
 const CG="'Cormorant Garamond',Georgia,serif",MA="'Manrope',system-ui,sans-serif",LC="'Libre Caslon Text',Georgia,serif";
 const FS=[['Heritage',CG,MA,0],['Heritage, lining numbers',CG,MA,1],['Playfair',"'Playfair Display',Georgia,serif",MA,2],['Bodoni',"'Bodoni Moda',Georgia,serif",MA,3],['Inscription',"Cinzel,Georgia,serif",MA,4],['Caslon',LC,LC,5],['Modern',MA,MA,6]];
 const PROF=[['Heritage vault',0,0],['Midnight banker',1,2],['Emerald estate',2,3],['Roman treasury',3,4],['Counting house',4,5],['Daylight ledger',5,1],['Pearl exchange',6,2],['Garden ledger',7,5],['Blush atelier',8,3],['Sandstone archive',9,4],['Sky bank',10,6]];
 let fi=0,pi=0,si=0,ai=0;try{const L=JSON.parse(localStorage.getItem('vault-look')||'null');if(L){pi=L.p|0;si=L.s|0;fi=L.n|0;ai=L.a|0}}catch(e){}
 const ART=[['Quarter medallion','corner','A quarter of the coin in the lower corner'],['Soft watermark','mark','Large, faint, and monochrome'],['Gilded medal','medal','A small round medal with a metal ring'],['Edge fade','fade','The image fades in from the right edge'],['No images','off','Clean cards, text only']];
-const MC={gold:['#f3d77a','#9a7320'],silver:['#f7f9fc','#8a919c'],platinum:['#a9d0f5','#3b6fa3'],palladium:['#d3c0f5','#6f4fb0'],paper:['#f2a782','#8f4426']};
+const MC={gold:['#f3d77a','#926c1c'],silver:['#f7f9fc','#8a919c'],platinum:['#a9d0f5','#3b6fa3'],palladium:['#d3c0f5','#6f4fb0'],paper:['#f2a782','#8f4426']};
 const POL=[['all','Numista, then mine','Numista pictures fill in wherever you have not added your own'],['licensed_only','Openly licensed only','Only Numista pictures whose license is stated'],['off','Only my pictures','Never download or show Numista pictures']];
 const gph=g=>typeImg[groupKey(g[0])]||(g.find(x=>x.img)||{}).img||g.map(nimgUrl).find(Boolean)||ph(g[0]);
 const ph=i=>{if(i.img)return i.img;const t=typeImg[groupKey(i)];if(t)return t;const nu=nimgUrl(i);if(nu)return nu;const c=MC[bucket(i)],d=`<defs><radialGradient id='g' cx='.35' cy='.3' r='.9'><stop offset='0' stop-color='${c[0]}'/><stop offset='1' stop-color='${c[1]}'/></radialGradient></defs>`;
@@ -671,7 +671,7 @@ const ph=i=>{if(i.img)return i.img;const t=typeImg[groupKey(i)];if(t)return t;co
 function shrink(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*k);c.height=Math.max(1,im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.82)};im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(f)})}
 const upload=b=>api('POST','/api/media',b).then(r=>r.url);
 function applyFont(){const f=FONTS[fi]||FONTS[0],P=PAL[pi]||PAL[0],F=FS[si]||FS[0],s=document.documentElement.style;
-  KEYS.forEach(k=>s.removeProperty('--'+k));Object.entries(P[1]).forEach(([k,v])=>s.setProperty('--'+k,v));document.documentElement.dataset.theme=P[2];s.colorScheme=P[2];
+  KEYS.forEach(k=>s.removeProperty('--'+k));Object.entries(P[1]).forEach(([k,v])=>s.setProperty('--'+k,v));document.documentElement.dataset.theme=P[2];s.setProperty('--ongold',P[2]==='light'?'#fff':'#1a1408');s.colorScheme=P[2];
   s.setProperty('--serif',F[1]);s.setProperty('--sans',F[2]);s.setProperty('--num',f[1]);s.setProperty('--numv',f[2]);
   try{localStorage.setItem('vault-look',JSON.stringify({p:pi,s:si,n:fi,a:ai}))}catch(e){}
   document.documentElement.dataset.art=ART[ai][1];
