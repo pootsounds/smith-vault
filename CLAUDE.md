@@ -21,6 +21,7 @@ ordinary design changes. Ask only when a choice cannot be undone or could reason
 - **Writes require** the `X-SV: 1` header and a matching Origin (CSRF guard with Basic auth). The CSP forbids inline scripts: keep JS in `app.js`.
 - **Money logic** lives in `val()` in `app.js`: bullion = oz x purity x qty x spot; coin = max(unit value, silver melt) x qty;
   note = manual value. Held items are those without `sold`. Do not change valuation without asking.
+- **No `type=password` input may sit in the main page** unless it is on screen (the PIN box is plain text until the lock shows; Data and security clears its boxes on close). A hidden password box makes Bitwarden and similar managers treat the page as a login form and decorate the search box. `tests/e2e.js` checks this.
 - **localStorage keys** (`vault-priv`, `vault-look`, `vault-pin`) are per-device conveniences only. Vault data is on the server.
 - Display name is "Smith Vault & Co. Ledger". Internal names are `smith-vault` / `smith_vault` (avoids clashing with HashiCorp Vault).
 - Design is dark charcoal and gold, old-west-bank feel. Keep new UI in the same style (see `style.css` tokens). Text in the UI is plain, no jargon.
