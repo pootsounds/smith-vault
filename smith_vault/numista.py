@@ -248,8 +248,14 @@ def attach(item_id, tid, force=False):
         except NumistaError as e:
             price = {"prices": {}, "unc": None, "msg": str(e), "ts": time.time()}
 
+    shape = str(t.get("shape") or "").strip()[:30] if isinstance(t, dict) else ""
+
     def apply(it):
         it["nid"] = tid
+        if shape:
+            it["nshape"] = shape
+        else:
+            it.pop("nshape", None)
         if price:
             it["nprice"] = price
         if nimg:

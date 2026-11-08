@@ -365,7 +365,7 @@ class NumistaApi(Base):
             if url.endswith("/types/404"):
                 return httpc.Resp(404, b"{}", "")
             if "/types/5" in url:
-                return httpc.Resp(200, json.dumps({"title": "Peace dollar", "obverse": {
+                return httpc.Resp(200, json.dumps({"title": "Peace dollar", "shape": "Rectangular", "obverse": {
                     "picture": "https://en.numista.com/catalogue/photos/x.jpg", "picture_copyright": "Someone",
                     "picture_license_name": "CC BY-SA 3.0", "picture_license_url": "https://creativecommons.org/licenses/by-sa/3.0/"}}).encode(), "")
             if url.startswith("https://en.numista.com/"):
@@ -390,6 +390,7 @@ class NumistaApi(Base):
         self.assertEqual(self.e.req("GET", "/media/" + it["nimg"]["file"])[0], 200)
         s, st, *_ = self.e.req("GET", "/api/state")
         self.assertEqual(st["settings"]["numista"]["used"], 4)
+        self.assertEqual(it["nshape"], "Rectangular")                    # shape as Numista states it
         self.assertTrue(self.priced.endswith("/issues/13/prices"))      # 1923, mint S
         self.assertEqual((it["nprice"]["unc"], it["nprice"]["year"]), (123.46, "1923"))
         # an optional separate year wins, and a year Numista does not list is explained

@@ -165,7 +165,9 @@ const yearsText=ys=>!ys.length?'':ys.length<=3?ys.join(', '):ys[0]+'–'+ys[ys.l
 const gradesOf=g=>[...new Set(g.map(x=>x.grade).filter(Boolean))];
 const groupOf=i=>held().filter(x=>groupKey(x)===groupKey(i));
 const groupName=i=>i.kind==='coin'&&!/^Other/.test(i.ctype)?i.ctype:i.name;
-const kindLabel=i=>i.kind==='bullion'?META[i.metal][0]+' bullion':i.kind==='coin'?'Classic US coin':'Paper currency';
+/* Shape as Numista states it on the item's page: round pieces and bars are named plainly, anything else is shown as written. */
+const shapeWord=i=>{const n=String(i.nshape||'').trim();if(!n)return '';const l=n.toLowerCase();return /round|circular/.test(l)?'Round':/rect|square|bar|ingot/.test(l)?'Bar':n.charAt(0).toUpperCase()+n.slice(1).toLowerCase()};
+const kindLabel=i=>(i.kind==='bullion'?META[i.metal][0]+' bullion':i.kind==='coin'?'Classic US coin':'Paper currency')+(shapeWord(i)?' · '+shapeWord(i):'');
 const gainTxt=(d,paid)=>priv?'••••':paid>0?(d>=0?'+':'−')+Math.abs(d/paid*100).toFixed(1)+'%':'Not available';
 const sumVal=g=>g.reduce((a,x)=>a+val(x),0);
 function groupsOf(list){
@@ -189,7 +191,7 @@ function groupCard(g){
   let l1,l2='';
   if(rep.kind==='bullion'){
     const pure=g.reduce((a,x)=>a+x.oz*x.purity*(x.qty||1),0);
-    l1=`${pcs} ${pcs===1?'piece':'pieces'}, ${trim3(pure)} oz pure ${META[rep.metal][0].toLowerCase()}`;
+    l1=`${pcs} ${pcs===1?'piece':'pieces'}, ${trim3(pure)} oz pure ${META[rep.metal][0].toLowerCase()}${shapeWord(rep)?' · '+shapeWord(rep):''}`;
   }else{
     l1=`${pcs} ${pcs===1?'piece':'pieces'} in ${g.length} ${g.length===1?'entry':'entries'}`;
     l2=[yearsText(yearsOf(g)),gradesOf(g).join(', ')].filter(Boolean).map(esc).join(' · ');

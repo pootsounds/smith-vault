@@ -115,6 +115,9 @@ def item(r, taken, now_ms=None, img_fn=media.normalize):
         nman = r.get("nman")
         if isinstance(nman, (int, float)) and not isinstance(nman, bool) and 0 < nman < 1e9:
             it["nman"] = round(float(nman), 2)
+        nshape = txt(r.get("nshape"), 30)
+        if nshape:
+            it["nshape"] = nshape
         nprice = clean_nprice(r.get("nprice"))
         if nprice:
             it["nprice"] = nprice
