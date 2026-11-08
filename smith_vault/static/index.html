@@ -16,7 +16,7 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="bar"><span class="brand" aria-label="Smith Vault &amp; Co. Ledger. Coin, bullion, currency"><span class="bn">Smith Vault</span><span class="co">&amp; Co. Ledger</span><span class="tl">Coin · Bullion · Currency</span></span><div class="bt"><button id="privBtn" class="ico" type="button" aria-pressed="false" aria-label="Hide dollar amounts"></button><button id="lookBtn">Appearance</button></div></div>
+  <div class="bar"><span class="brand" aria-label="Smith Vault &amp; Co. Ledger. Coin, bullion, currency"><span class="bn">Smith Vault</span><span class="co">&amp; Co. Ledger</span><span class="tl">Coin · Bullion · Currency</span></span><div class="bt"><button id="privBtn" class="ico" type="button" aria-pressed="false" aria-label="Hide dollar amounts"></button><div class="menuwrap"><button id="menuBtn" class="ico" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="menu" role="menu" hidden><button type="button" role="menuitem" id="lookBtn">Appearance</button><button type="button" role="menuitem" id="dataBtn">Data and security</button><button type="button" role="menuitem" id="outBtn" hidden>Sign out</button></div></div></div></div>
   <div class="spot" id="spot"></div>
   <p class="spstat" id="spstat" role="status"></p>
   <section class="hero">
@@ -79,6 +79,7 @@
     <input type="file" id="rfile" accept=".json,application/json"><p class="ld" id="rmsg" role="status" style="margin-top:8px"></p>
     <div class="picbtns" id="rbtns" hidden><button type="button" class="pbtn gold" id="rsgo">Replace my vault</button><button type="button" class="lnkbtn" id="rsno">Cancel</button></div></section>
   <section class="sec"><h3 class="lh">App lock</h3><p class="ld">Asks for a PIN each time the app opens on this device. It only hides the screen and is not encryption. Real protection is the server password (VAULT_PASSWORD) and a private network or HTTPS.</p><div id="lockui"></div></section>
+  <section class="sec"><h3 class="lh">Sign-in</h3><div id="authui"></div></section>
   <section class="sec"><h3 class="lh">Updates</h3><div id="updui"></div></section>
   </div>
 </dialog>

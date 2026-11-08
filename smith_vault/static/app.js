@@ -19,6 +19,7 @@ let tab='all',filterMetal='all',typeImg={};
 const ymOf=s=>{const m=String(s||'').trim().match(/^(\d{4})\s*[-\/ ]?\s*([A-Za-z]{1,2})?$/);return m?[m[1],(m[2]||'').toUpperCase()]:null};
 /* server connection */
 const SRCN={metalcharts:'MetalCharts',metalpriceapi:'MetalpriceAPI',goldapi:'GoldAPI',custom:'your custom source'};
+let authInfo={mode:'none',username:''};
 let rev=0,ver='',settings={images_policy:'all',numista:{}},spotInfo=null,spotTs=null,canUpdate=false,spMsg='';
 let snap=new Map(),gpSnap='{}',tiSnap='{}',inflight=0,pending=Promise.resolve(),retryT=null,polling=false;
 async function api(method,path,body){
@@ -27,6 +28,7 @@ async function api(method,path,body){
   else if(body!==undefined){o.body=JSON.stringify(body);o.headers['Content-Type']='application/json'}
   let r;try{r=await fetch(path,o)}catch(e){throw new Error('Cannot reach the server.')}
   let j=null;try{j=await r.json()}catch(e){}
+  if(r.status===401){location.href='/signin.html';throw new Error('Sign in required.')}
   if(!r.ok)throw new Error((j&&j.error)||'The server answered '+r.status+'.');
   return j;
 }
@@ -48,7 +50,7 @@ function save(){
 }
 function setSpot(s){spotInfo=s;spot=Object.assign({},s.prices);spotTs=s.as_of}
 function applyState(s){
-  rev=s.rev;ver=s.version;items=s.items;gp=s.gp||{};typeImg=s.typeImg||{};setSpot(s.spot);settings=s.settings;canUpdate=!!s.update.enabled;
+  rev=s.rev;ver=s.version;items=s.items;gp=s.gp||{};typeImg=s.typeImg||{};setSpot(s.spot);settings=s.settings;canUpdate=!!s.update.enabled;authInfo=s.auth||{mode:'none',username:''};
   snap=snapOf();gpSnap=JSON.stringify(gp);tiSnap=JSON.stringify(typeImg);
   items.forEach(i=>{if(i.kind==='coin'&&!i.year){const r=ymOf(i.series);if(r){i.year=r[0];i.mint=r[1]}}});
   if(dirty())save();
@@ -119,7 +121,7 @@ function render(){
     return `<div class="glr" role="img" aria-label="${META[k][0]}: ${d>=0?'gain':'loss'} of ${usd(Math.abs(d))}"><span class="nm"><i class="dot" style="background:${META[k][1]}"></i>${META[k][0]}</span><div class="glt">${Math.round(d)===0?'':`<i class="glb ${s}" style="width:${w}%"></i>`}</div><span class="amt ${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div>`+(k==='paper'&&showMelt?`<div class="glr sb" role="img" aria-label="Silver coins valued at melt only: ${md>=0?'gain':'loss'} of ${usd(Math.abs(md))}"><span class="nm">Coins at melt</span><div class="glt">${Math.round(md)===0?'':`<i class="glb ${md>=0?'g':'l'}" style="width:${Math.abs(md)/mx*50}%"></i>`}</div><span class="amt">${md>=0?'+':'−'}${usd(Math.abs(md))}</span></div>`:'');
   }).join('')+(()=>{const d=gtot,s=d>=0?'g':'l';return `<div class="glr tot" role="img" aria-label="Total vault: ${d>=0?'gain':'loss'} of ${usd(Math.abs(d))}"><span class="nm">Total vault</span><div class="glt">${Math.round(d)===0?'':`<i class="glb ${s}" style="width:${Math.abs(d)/mx*50}%"></i>`}</div><span class="amt ${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div>`})()+`<div class="glax" aria-hidden="true"><span></span><span><span>Loss</span><span>Gain</span></span><span></span></div>`;
   const opts=[['all','All'],['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['paper','Numismatic']];
-  $('tabs').innerHTML=opts.map(o=>`<button aria-pressed="${tab===o[0]}" data-t="${o[0]}">${o[1]}</button>`).join('')+`<button id="gpBtn" style="margin-left:auto">Grade prices</button><button id="dataBtn">Data</button><button class="add" id="addBtn" style="margin-left:0">Add item</button>`;
+  $('tabs').innerHTML=opts.map(o=>`<button aria-pressed="${tab===o[0]}" data-t="${o[0]}">${o[1]}</button>`).join('')+`<button id="gpBtn" style="margin-left:auto">Grade prices</button><button class="add" id="addBtn" style="margin-left:0">Add item</button>`;
   renderGrid();renderSold();drawPriv();
 }
 const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -304,7 +306,9 @@ document.addEventListener('click',e=>{
   if(t.id==='scancel')$('sdlg').close();
   if(t.id==='sgo')doSell();
   if(t.closest('#privBtn')){priv=!priv;try{localStorage.setItem('vault-priv',priv?'1':'0')}catch(e){}render();if($('idlg').open&&openId)detail(openId,openMode)}
-  if(t.id==='dataBtn'){drawData();$('ddlg').showModal()}
+  if(t.id==='dataBtn'){closeMenu();drawData();$('ddlg').showModal()}
+  if(t.id==='outBtn'){closeMenu();authOut()}
+  if(t.closest('#menuBtn'))toggleMenu();else if(!t.closest('#menu'))closeMenu();
   if(t.id==='dclose')$('ddlg').close();
   const exb=t.closest('[data-export]');if(exb)exportData(exb.dataset.export);
   if(t.id==='rsgo')doRestore();
@@ -318,13 +322,16 @@ document.addEventListener('click',e=>{
   if(t.closest('[data-nrecheck]'))nRecheck();
   if(t.closest('[data-updcheck]'))updCheck();
   if(t.closest('[data-updapply]')&&confirm('Update Smith Vault now? The database is backed up first and the app restarts for a few seconds.'))updApply();
+  if(t.closest('[data-auset]'))authSet();
+  if(t.closest('[data-auoff]'))authOff();
+  if(t.closest('[data-aulogout]'))authOut();
   if(t.id==='spRefresh')spRefreshNow();
   if(t.id==='nsearch')nSearch();
   if(t.id==='nunlink'){formNid=0;formNtitle='';drawNumistaForm()}
   const np=t.closest('[data-npick]');if(np){formNid=+np.dataset.npick;formNtitle=np.dataset.ntitle||'';if(!$('name').value.trim()&&formNtitle)$('name').value=formNtitle;$('nres').innerHTML='';drawNumistaForm()}
   if(t.id==='reloadBtn')reloadApp();
   if(t.id==='bootretry')boot();
-  if(t.id==='lookBtn')$('ldlg').showModal();
+  if(t.id==='lookBtn'){closeMenu();$('ldlg').showModal()}
   if(t.id==='lclose')$('ldlg').close();
   const pc=t.closest('[data-picclear]');if(pc)clearPicture(pc.dataset.picclear);
   if(t.tagName==='DIALOG'&&(t.id==='ldlg'||t.id==='gdlg'||t.id==='idlg'||t.id==='ddlg')){const r=t.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)t.close()}
@@ -551,6 +558,28 @@ async function nSaveKey(){const k=$('nKey');if(!k||!k.value.trim())return nsay('
 async function setPolicy(v){try{settings=await api('PUT','/api/settings',{images_policy:v});render();drawNum();applyFont()}catch(e){nsay(e.message,true)}}
 async function nRecheck(){nsay('Checking…');try{const r=await api('POST','/api/numista/recheck');applyState(await api('GET','/api/state'));render();drawNum();
   nsay('Checked '+r.checked+' coin'+(r.checked===1?'':'s')+'.'+(r.license_changed.length?' '+r.license_changed.length+' license'+(r.license_changed.length===1?' changed':'s changed')+'.':''))}catch(e){nsay(e.message,true)}}
+function closeMenu(focus){const m=$('menu');if(m.hidden)return;m.hidden=true;$('menuBtn').setAttribute('aria-expanded','false');if(focus)$('menuBtn').focus()}
+function toggleMenu(){const m=$('menu');if(!m.hidden)return closeMenu(true);$('outBtn').hidden=authInfo.mode!=='password';m.hidden=false;$('menuBtn').setAttribute('aria-expanded','true');m.querySelector('button:not([hidden])').focus()}
+document.addEventListener('keydown',e=>{const m=$('menu');if(m.hidden)return;
+  if(e.key==='Escape'){closeMenu(true);return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();const b=[...m.querySelectorAll('button:not([hidden])')],i=b.indexOf(document.activeElement);b[(i+(e.key==='ArrowDown'?1:-1)+b.length)%b.length].focus()}});
+function drawAuth(msg,bad,form){
+  const on=authInfo.mode==='password',f=form||'';
+  $('authui').innerHTML=(on?`<p class="ld" style="color:var(--text)">A password is required${authInfo.username?'. User name: <b>'+esc(authInfo.username)+'</b>':''}.</p>`:'<p class="ld" style="color:var(--text)">No password is required. Anyone who can reach this address can open the vault.</p>')
+    +`<div class="spform">${on?'<label>Current password<input id="auCur" type="password" autocomplete="current-password"></label>':''}<label>${on?'New user name':'User name'}<input id="auUser" autocomplete="username" value="${esc(authInfo.username||'')}"></label><label>${on?'New password':'Password'} (8 or more characters)<input id="auPw" type="password" autocomplete="new-password"></label><label>Type it again<input id="auPw2" type="password" autocomplete="new-password"></label></div>`
+    +`<div class="picbtns" style="margin-top:10px"><button type="button" class="pbtn gold" data-auset="1">${on?'Change sign-in':'Require a password'}</button>${on?'<button type="button" class="pbtn" data-auoff="1">Turn password off</button><button type="button" class="pbtn" data-aulogout="1">Sign out</button>':''}</div>`
+    +`<p class="ld ${bad?'errmsg':'okmsg'}" id="aumsg" role="status" style="margin-top:8px">${msg?esc(msg):''}</p>`;
+}
+async function authSet(){
+  const pw=$('auPw').value;if(pw!==$('auPw2').value)return drawAuth('The two passwords do not match.',true);
+  try{const r=await api('POST','/api/auth/change',{mode:'password',username:$('auUser').value,password:pw,current:$('auCur')?$('auCur').value:''});
+    authInfo={mode:r.mode,username:r.username};drawAuth('Saved. Other devices will be asked to sign in again.')}catch(e){drawAuth(e.message,true)}
+}
+async function authOff(){
+  if(!confirm('Turn the password off? Anyone who can reach this address will be able to open the vault.'))return;
+  try{const r=await api('POST','/api/auth/change',{mode:'none',current:$('auCur')?$('auCur').value:''});authInfo={mode:r.mode,username:''};drawAuth('The password is off.')}catch(e){drawAuth(e.message,true)}
+}
+async function authOut(){try{await api('POST','/api/logout')}catch(e){}location.href='/signin.html'}
 let updInfo=null;
 function drawUpd(msg,bad){
   let h='<p class="ld">Version '+esc(ver)+'</p>';
@@ -575,7 +604,7 @@ async function updApply(){
 }
 function reloadApp(){const go=()=>location.reload();if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>r?r.update():0).then(go,go);else go()}
 function drawData(){
-  drawSpot();drawNum();drawUpd();
+  drawSpot();drawNum();drawUpd();drawAuth();
   $('lockui').innerHTML=(pinHash
     ?`<p class="ld" style="color:var(--text)">App lock is on.</p><div class="picbtns"><button type="button" class="pbtn" data-pin="now">Lock now</button><button type="button" class="pbtn" data-pin="off">Turn off lock</button></div><label>Change PIN (4 to 8 digits)<input id="pinNew" type="password" inputmode="numeric" autocomplete="off"></label><div class="picbtns" style="margin-top:10px"><button type="button" class="pbtn" data-pin="set">Change PIN</button></div>`
     :`<label>New PIN (4 to 8 digits)<input id="pinNew" type="password" inputmode="numeric" autocomplete="off"></label><div class="picbtns" style="margin-top:10px"><button type="button" class="pbtn gold" data-pin="set">Turn on lock</button></div>`)+`<p class="ld" id="pinmsg" role="status" style="margin-top:8px"></p>`;

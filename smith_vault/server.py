@@ -3,11 +3,12 @@
 Serves the app, a small JSON API over SQLite, stored pictures, and optional login.
 Run:  python -m smith_vault
 """
-import base64, hmac, json, mimetypes, os, signal, sys, threading, time
+import base64, json, mimetypes, os, signal, sys, threading, time
+from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import db, media, numista, sanitize, spot, update
+from . import auth, db, media, numista, sanitize, spot, update
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
@@ -22,8 +23,83 @@ class HttpError(Exception):
         self.status, self.msg = status, msg
 
 
-def password():
-    return os.environ.get("VAULT_PASSWORD") or ""
+PUBLIC = {"/signin.html", "/signin.js", "/style.css", "/manifest.webmanifest", "/sw.js", "/icon-192.png",
+          "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png"}
+PUBLIC_API = {("GET", "/api/auth"), ("POST", "/api/login"), ("POST", "/api/setup")}
+_fails = {}
+
+
+def throttle(ip, ok):
+    """Slow down repeated wrong guesses from one address."""
+    if ok:
+        _fails.pop(ip, None)
+        return
+    n = _fails[ip] = min(_fails.get(ip, 0) + 1, 6)
+    time.sleep(n * 0.5)
+
+
+def cookie_for(h, tok, clear=False):
+    c = "%s=%s; Path=/; HttpOnly; SameSite=Strict; Max-Age=%d" % (auth.COOKIE, "" if clear else tok, 0 if clear else auth.SESSION_SECONDS)
+    if h.headers.get("X-Forwarded-Proto") == "https":
+        c += "; Secure"
+    return {"Set-Cookie": c}
+
+
+def session_token(h):
+    try:
+        c = SimpleCookie(h.headers.get("Cookie", ""))
+        return c[auth.COOKIE].value if auth.COOKIE in c else ""
+    except Exception:
+        return ""
+
+
+def api_auth(h, q, body):
+    return {"mode": auth.mode(), "signed_in": h.signed_in(), "username": auth.username() if h.signed_in() else ""}
+
+
+def api_login(h, q, body):
+    d = json.loads(body)
+    if auth.mode() != "password":
+        raise HttpError(400, "No password is set up.")
+    ok = auth.verify(str(d.get("username", "")), str(d.get("password", "")))
+    throttle(h.client_address[0], ok)
+    if not ok:
+        raise HttpError(401, "That user name or password is not right.")
+    return {"ok": True}, cookie_for(h, auth.new_session())
+
+
+def api_setup(h, q, body):
+    if auth.mode() != "setup":
+        raise HttpError(403, "Sign-in is already set up.")
+    d = json.loads(body)
+    if d.get("mode") == "none":
+        auth.set_none()
+    elif d.get("mode") == "password":
+        auth.set_password(d.get("username"), d.get("password"))
+    else:
+        raise ValueError("Choose a password or no password.")
+    return {"ok": True, "mode": auth.mode()}, cookie_for(h, auth.new_session())
+
+
+def api_auth_change(h, q, body):
+    d = json.loads(body)
+    if auth.protected():
+        ok = auth.verify_password(str(d.get("current", "")))
+        throttle(h.client_address[0], ok)
+        if not ok:
+            raise HttpError(403, "The current password is not right.")
+    if d.get("mode") == "none":
+        auth.set_none()
+    elif d.get("mode") == "password":
+        auth.set_password(d.get("username"), d.get("password"))
+    else:
+        raise ValueError("Choose a password or no password.")
+    return {"ok": True, "mode": auth.mode(), "username": auth.username()}, cookie_for(h, auth.new_session())
+
+
+def api_logout(h, q, body):
+    auth.end_session(session_token(h))
+    return {"ok": True}, cookie_for(h, "", clear=True)
 
 
 # ------------------------------------------------------------------ api
@@ -34,7 +110,8 @@ def settings_info():
 def api_state(h, q, body):
     return {"rev": db.rev(), "version": VERSION, "items": db.all_items(), "gp": db.get_json("gp", {}),
             "typeImg": db.get_json("typeImg", {}), "spot": spot.latest(), "settings": settings_info(),
-            "update": {"enabled": update.enabled()}, "login": bool(password())}
+            "update": {"enabled": update.enabled()}, "login": auth.protected(),
+            "auth": {"mode": auth.mode(), "username": auth.username()}}
 
 
 def api_rev(h, q, body):
@@ -182,11 +259,11 @@ ROUTES = {
     ("GET", "/api/spot"): (api_spot, 0), ("POST", "/api/spot/refresh"): (api_spot_refresh, 0),
     ("PUT", "/api/spot/manual"): (api_spot_manual, 20_000), ("GET", "/api/spot/providers"): (api_spot_providers, 0),
     ("PUT", "/api/spot/provider"): (api_spot_provider, 50_000),
+    ("GET", "/api/auth"): (api_auth, 0), ("POST", "/api/login"): (api_login, 5_000),
+    ("POST", "/api/setup"): (api_setup, 5_000), ("POST", "/api/auth/change"): (api_auth_change, 5_000),
+    ("POST", "/api/logout"): (api_logout, 0),
     ("GET", "/api/update/check"): (api_update_check, 0), ("POST", "/api/update/apply"): (api_update_apply, 0),
 }
-
-_fails = {}
-
 
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -222,25 +299,22 @@ class Handler(BaseHTTPRequestHandler):
         self._send(status, json.dumps(obj).encode(), "application/json; charset=utf-8", h)
 
     # ---- checks
-    def _authed(self):
-        pw = password()
-        if not pw:
+    def signed_in(self):
+        """Who is allowed in: nobody asked for a password, a valid session cookie, or (for scripts)
+        HTTP Basic with the password."""
+        if auth.mode() == "none":
             return True
-        ip = self.client_address[0]
+        if auth.valid_session(session_token(self)):
+            return True
         h = self.headers.get("Authorization", "")
-        ok = False
-        if h.lower().startswith("basic "):
+        if auth.protected() and h.lower().startswith("basic "):
             try:
-                given = base64.b64decode(h[6:], validate=True).decode("utf-8").partition(":")[2]
-                ok = hmac.compare_digest(given.encode(), pw.encode())
+                user, _, pw = base64.b64decode(h[6:], validate=True).decode("utf-8").partition(":")
             except (ValueError, UnicodeDecodeError):
-                ok = False
-        if ok:
-            _fails.pop(ip, None)
-            return True
-        if h:
-            n = _fails[ip] = min(_fails.get(ip, 0) + 1, 6)
-            time.sleep(n * 0.5)          # slow down guessing
+                return False
+            ok = auth.verify(user, pw)
+            throttle(self.client_address[0], ok)
+            return ok
         return False
 
     def _same_origin(self):
@@ -254,9 +328,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             if path == "/healthz":
                 return self._send(200, b"ok", "text/plain")
-            if not self._authed():
-                return self._send(401, b"Password required", "text/plain",
-                                  {"WWW-Authenticate": 'Basic realm="Smith Vault", charset="UTF-8"'})
+            if path not in PUBLIC and (self.command, path) not in PUBLIC_API and not self.signed_in():
+                if path.startswith("/api/") or path.startswith("/media/"):
+                    raise HttpError(401, "Sign in required.")
+                return self._send(302, b"", "text/plain", {"Location": "/signin.html"})
             if self.command in ("GET", "HEAD"):
                 if path.startswith("/api/"):
                     return self._api(path, u.query)
@@ -298,7 +373,9 @@ class Handler(BaseHTTPRequestHandler):
             body = self.rfile.read(int(n))
         elif self.command == "POST" and self.headers.get("Content-Length", "0") != "0":
             raise HttpError(400, "Unexpected body.")
-        self._json(200, fn(self, parse_qs(query), body))
+        res = fn(self, parse_qs(query), body)
+        obj, extra = res if isinstance(res, tuple) else (res, None)
+        self._json(200, obj, extra)
 
     def _media(self, name):
         p = media.path_for(name)
@@ -352,8 +429,11 @@ def main():
     srv = make_server(host, port)
     stop = threading.Event()
     threading.Thread(target=_background, args=(stop,), daemon=True).start()
-    if not password():
-        print("WARNING: VAULT_PASSWORD is not set, so anyone who can reach this port can open the vault.", file=sys.stderr)
+    m = auth.mode()
+    if m == "setup":
+        print("Open the app in a browser to choose a user name and password.", file=sys.stderr)
+    elif m == "none":
+        print("NOTE: no password is required. Keep this on a private network.", file=sys.stderr)
     signal.signal(signal.SIGTERM, lambda *a: threading.Thread(target=srv.shutdown).start())
     print("Smith Vault %s listening on %s:%d" % (VERSION, host, port), file=sys.stderr)
     try:

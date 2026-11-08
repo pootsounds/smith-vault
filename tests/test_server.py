@@ -149,13 +149,109 @@ class Login(Base):
     password = "correct horse"
 
     def test_everything_needs_the_password(self):
-        for p in ("/", "/api/state", "/media/" + "a" * 32 + ".png", "/manifest.webmanifest"):
+        for p in ("/", "/index.html", "/app.js"):
+            s, _, _, r = self.e.req("GET", p, auth=False)
+            self.assertEqual((s, r.getheader("Location")), (302, "/signin.html"), p)
+        for p in ("/api/state", "/media/" + "a" * 32 + ".png"):
             self.assertEqual(self.e.req("GET", p, auth=False)[0], 401, p)
         self.assertEqual(self.e.req("GET", "/api/state")[0], 200)
         self.assertEqual(self.e.req("POST", "/api/sync", {"upsert": []}, auth=False)[0], 401)
         s, _, _, r = self.e.req("GET", "/api/state", headers={"Authorization": "Basic " + __import__("base64").b64encode(b":wrong").decode()}, auth=False)
         self.assertEqual(s, 401)
-        self.assertEqual(self.e.req("GET", "/healthz", auth=False)[0], 200)
+        self.assertIsNone(r.getheader("WWW-Authenticate"))          # no browser pop-up
+        for p in ("/healthz", "/signin.html", "/signin.js", "/style.css", "/manifest.webmanifest"):
+            self.assertEqual(self.e.req("GET", p, auth=False)[0], 200, p)
+
+
+class SignIn(Base):
+    """First-run setup, own user name and password, cookies, changing and turning off."""
+
+    def setUp(self):
+        self.e = Env(setup=True)
+
+    def test_first_run_then_login_logout(self):
+        s, j, *_ = self.e.req("GET", "/api/auth")
+        self.assertEqual((j["mode"], j["signed_in"]), ("setup", False))
+        self.assertEqual(self.e.req("GET", "/api/state")[0], 401)
+        self.assertEqual(self.e.req("GET", "/")[0], 302)
+        s, j, *_ = self.e.req("POST", "/api/setup", {"mode": "password", "username": "Brandon", "password": "short"})
+        self.assertEqual(s, 400)
+        s, j, _, r = self.e.req("POST", "/api/setup", {"mode": "password", "username": "Brandon", "password": "a long password"})
+        self.assertEqual(s, 200)
+        sc = r.getheader("Set-Cookie")
+        self.assertIn("HttpOnly", sc); self.assertIn("SameSite=Strict", sc)
+        self.assertEqual(self.e.req("GET", "/api/state")[0], 200)                 # signed in by the setup
+        self.assertEqual(self.e.req("POST", "/api/setup", {"mode": "none"})[0], 403)   # cannot be redone by a visitor
+        self.e.req("POST", "/api/logout")
+        self.assertEqual(self.e.req("GET", "/api/state")[0], 401)
+        s, j, *_ = self.e.req("POST", "/api/login", {"username": "brandon", "password": "wrong password"})
+        self.assertEqual(s, 401)
+        s, j, *_ = self.e.req("POST", "/api/login", {"username": "other", "password": "a long password"})
+        self.assertEqual(s, 401)
+        s, j, *_ = self.e.req("POST", "/api/login", {"username": "BRANDON", "password": "a long password"})
+        self.assertEqual(s, 200)                                                 # user name is not case sensitive
+        self.assertEqual(self.e.req("GET", "/api/state")[0], 200)
+        from smith_vault import db
+        self.assertNotIn("a long password", json.dumps(db.get_setting("auth_hash")))   # only a hash is kept
+
+    def test_choose_no_password(self):
+        s, j, *_ = self.e.req("POST", "/api/setup", {"mode": "none"})
+        self.assertEqual((s, j["mode"]), (200, "none"))
+        self.e.cookie = None
+        self.assertEqual(self.e.req("GET", "/api/state")[0], 200)
+        self.assertEqual(self.e.req("GET", "/")[0], 200)
+
+    def test_change_needs_current_password_and_signs_other_devices_out(self):
+        self.e.req("POST", "/api/setup", {"mode": "password", "username": "a", "password": "first password"})
+        other = self.e.cookie
+        s, j, *_ = self.e.req("POST", "/api/auth/change", {"mode": "password", "username": "b", "password": "second password", "current": "nope nope"})
+        self.assertEqual(s, 403)
+        s, j, *_ = self.e.req("POST", "/api/auth/change", {"mode": "password", "username": "b", "password": "second password", "current": "first password"})
+        self.assertEqual((s, j["username"]), (200, "b"))
+        mine, self.e.cookie = self.e.cookie, other
+        self.assertEqual(self.e.req("GET", "/api/state")[0], 401)               # the old session was ended
+        self.e.cookie = mine
+        self.assertEqual(self.e.req("GET", "/api/state")[0], 200)
+        self.e.cookie = None
+        self.assertEqual(self.e.req("POST", "/api/login", {"username": "b", "password": "second password"})[0], 200)
+
+    def test_turn_password_off_and_back_on(self):
+        self.e.req("POST", "/api/setup", {"mode": "password", "username": "a", "password": "first password"})
+        self.assertEqual(self.e.req("POST", "/api/auth/change", {"mode": "none", "current": "bad bad bad"})[0], 403)
+        self.assertEqual(self.e.req("POST", "/api/auth/change", {"mode": "none", "current": "first password"})[0], 200)
+        self.e.cookie = None
+        self.assertEqual(self.e.req("GET", "/api/state")[0], 200)
+        s, j, *_ = self.e.req("POST", "/api/auth/change", {"mode": "password", "username": "z", "password": "third password"})
+        self.assertEqual(s, 200)                                                # nothing to confirm when none is set
+        self.e.cookie = None
+        self.assertEqual(self.e.req("GET", "/api/state")[0], 401)
+
+    def test_own_login_overrides_the_env_password(self):
+        self.e.req("POST", "/api/setup", {"mode": "password", "username": "a", "password": "mine mine mine"})
+        os.environ["VAULT_PASSWORD"] = "env password"
+        try:
+            self.e.cookie = None
+            self.assertEqual(self.e.req("POST", "/api/login", {"username": "a", "password": "env password"})[0], 401)
+            self.assertEqual(self.e.req("POST", "/api/login", {"username": "a", "password": "mine mine mine"})[0], 200)
+        finally:
+            os.environ.pop("VAULT_PASSWORD", None)
+
+    def test_env_password_means_no_first_run_setup(self):
+        os.environ["VAULT_PASSWORD"] = "env password"
+        try:
+            self.assertEqual(self.e.req("GET", "/api/auth")[1]["mode"], "password")
+            self.assertEqual(self.e.req("POST", "/api/setup", {"mode": "none"})[0], 403)
+            self.assertEqual(self.e.req("POST", "/api/login", {"username": "anything", "password": "env password"})[0], 200)
+        finally:
+            os.environ.pop("VAULT_PASSWORD", None)
+
+    def test_login_needs_the_csrf_header(self):
+        self.e.req("POST", "/api/setup", {"mode": "password", "username": "a", "password": "first password"})
+        self.assertEqual(self.e.req("POST", "/api/login", {"username": "a", "password": "first password"}, sv=False)[0], 403)
+
+    def test_update_button_only_when_a_password_is_required(self):
+        self.e.req("POST", "/api/setup", {"mode": "none"})
+        self.assertEqual(self.e.req("GET", "/api/state")[1]["update"]["enabled"], False)
 
 
 class SpotApi(Base):

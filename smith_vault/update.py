@@ -6,7 +6,7 @@ Command line:  python -m smith_vault.update [--check]
 """
 import os, subprocess, sys
 
-from . import db
+from . import auth, db
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -50,7 +50,7 @@ def version():
 
 def enabled():
     """The in-app button is only offered when a login is set and this is a git clone."""
-    return is_repo() and bool(os.environ.get("VAULT_PASSWORD")) and os.environ.get("VAULT_ALLOW_UPDATE", "1") != "0"
+    return is_repo() and auth.protected() and os.environ.get("VAULT_ALLOW_UPDATE", "1") != "0"
 
 
 def check():

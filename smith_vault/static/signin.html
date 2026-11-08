@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sign in · Smith Vault &amp; Co. Ledger</title>
+<meta name="theme-color" content="#141318">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@400;500;600&family=Abril+Fatface&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div id="lock"><form class="lockbox" id="sf" autocomplete="on">
+  <span class="brand"><span class="bn">Smith Vault</span><span class="co">&amp; Co. Ledger</span></span>
+  <p class="ld" id="intro" style="margin:16px 0 4px">One moment…</p>
+  <div id="fields" hidden>
+    <input id="user" name="username" autocomplete="username" aria-label="User name" placeholder="User name" style="letter-spacing:normal;font-size:16px">
+    <input id="pass" name="password" type="password" autocomplete="current-password" aria-label="Password" placeholder="Password" style="letter-spacing:normal;font-size:16px">
+    <input id="pass2" name="password2" type="password" autocomplete="new-password" aria-label="Type the password again" placeholder="Type the password again" style="letter-spacing:normal;font-size:16px" hidden>
+  </div>
+  <button class="go" type="submit" id="go" hidden>Sign in</button>
+  <button class="lnkbtn" type="button" id="skip" hidden style="margin-top:12px">Skip: no password needed</button>
+  <p class="note" id="err" role="alert" style="min-height:1.4em;margin-top:10px"></p>
+</form></div>
+<script src="/signin.js" defer></script>
+</body>
+</html>

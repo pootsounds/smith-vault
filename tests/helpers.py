@@ -15,7 +15,7 @@ def tiny_png():
 class Env:
     """A real server on a free port with its own empty data folder."""
 
-    def __init__(self, password=""):
+    def __init__(self, password="", setup=False):
         self.tmp = tempfile.mkdtemp()
         self._old = {k: os.environ.get(k) for k in ("DATA_DIR", "VAULT_PASSWORD", "VAULT_ALLOW_UPDATE")}
         os.environ["DATA_DIR"] = self.tmp
@@ -26,6 +26,9 @@ class Env:
             os.environ.pop("VAULT_PASSWORD", None)
         from smith_vault import server
         self.srv = server.make_server("127.0.0.1", 0)
+        if not password and not setup:
+            from smith_vault import auth
+            auth.set_none()          # most tests are about something other than signing in
         self.port = self.srv.server_address[1]
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
         self.password = password
@@ -42,6 +45,8 @@ class Env:
 
     def req(self, method, path, body=None, headers=None, raw=None, auth=True, sv=True):
         h = dict(headers or {})
+        if getattr(self, "cookie", None):
+            h["Cookie"] = self.cookie
         if sv and method != "GET":
             h["X-SV"] = "1"
         if auth and self.password:
@@ -55,6 +60,9 @@ class Env:
         r = c.getresponse()
         out = r.read()
         c.close()
+        sc = r.getheader("Set-Cookie")
+        if sc:
+            self.cookie = sc.split(";")[0] if not sc.startswith("sv_session=;") else None
         try:
             j = json.loads(out)
         except ValueError:

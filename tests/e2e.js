@@ -6,31 +6,47 @@ const fs = require('fs'), os = require('os'), path = require('path');
 const port = 20000 + Math.floor(Math.random() * 9000), PW = 'test pass';
 const data = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-'));
 const root = path.dirname(__dirname);
-let fails = 0;
+let fails = 0, curPw = PW;
 const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  ' + (extra || ''))); };
 
 (async () => {
-  const srv = spawn('python3', ['-m', 'smith_vault'], { cwd: root, env: { ...process.env, DATA_DIR: data, VAULT_PORT: String(port), VAULT_HOST: '127.0.0.1', VAULT_PASSWORD: PW }, stdio: ['ignore', 'inherit', 'inherit'] });
+  const srv = spawn('python3', ['-m', 'smith_vault'], { cwd: root, env: { ...process.env, DATA_DIR: data, VAULT_PORT: String(port), VAULT_HOST: '127.0.0.1'}, stdio: ['ignore', 'inherit', 'inherit'] });
   for (let i = 0; i < 50; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/healthz`)).ok) break; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
   const base = `http://127.0.0.1:${port}`;
   const browser = await chromium.launch();
   const errors = [];
-  const open = async (ctx) => {
+  const open = async (ctx, how = 'login') => {
     const page = await ctx.newPage();
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', e => errors.push('pageerror ' + e.message));
     page.on('dialog', d => d.accept());
     await page.goto(base + '/');
+    if (/signin/.test(page.url())) {
+      await page.waitForSelector('#fields:not([hidden])');
+      await page.fill('#user', 'Brandon'); await page.fill('#pass', curPw);
+      if (how === 'setup') await page.fill('#pass2', PW);
+      await page.click('#go');
+      await page.waitForURL(u => !/signin/.test(u.toString()));
+    }
     await page.waitForSelector('#boot', { state: 'hidden' });
     return page;
   };
   try {
-    // wrong password is refused
-    const bad = await browser.newContext({ httpCredentials: { username: 'x', password: 'nope' } });
-    const bp = await bad.newPage(); const r = await bp.goto(base + '/'); ok('wrong password gets 401', r.status() === 401); await bad.close();
+    // nothing opens without signing in, and the first visit offers setup
+    const anon = await browser.newContext();
+    const ap = await anon.newPage(); await ap.goto(base + '/');
+    ok('first visit goes to the sign-in page', /signin/.test(ap.url()));
+    await ap.waitForSelector('#fields:not([hidden])');
+    ok('first run offers to skip the password', await ap.isVisible('#skip'));
+    ok('first run asks the password twice', await ap.isVisible('#pass2'));
+    await ap.fill('#user', 'Brandon'); await ap.fill('#pass', PW); await ap.fill('#pass2', 'different'); await ap.click('#go');
+    ok('mismatched passwords are caught', /do not match/.test(await ap.textContent('#err')));
+    ok('state is locked before setup', (await anon.request.get(base + '/api/state')).status() === 401);
+    await anon.close();
 
-    const ctx = await browser.newContext({ httpCredentials: { username: 'me', password: PW }, viewport: { width: 1100, height: 900 } });
-    const p = await open(ctx);
+    const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
+    const p = await open(ctx, 'setup');
+    ok('set up and signed in', true);
     ok('empty vault shows first-run message', /Nothing here yet/.test(await p.textContent('#grid')));
     ok('total is zero', /\$0/.test(await p.textContent('#total')));
     ok('spot status shown', /Starting prices|Add your MetalCharts/.test(await p.textContent('#spstat')), await p.textContent('#spstat'));
@@ -68,7 +84,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('typed spot persists', (await p.inputValue('input[data-m="silver"]')) === '60');
 
     // second device sees changes
-    const ctx2 = await browser.newContext({ httpCredentials: { username: 'me', password: PW } });
+    const ctx2 = await browser.newContext();
     const p2 = await open(ctx2);
     ok('second device shows same items', (await p2.locator('.card').count()) === 3);
     await p.click('#addBtn'); await p.selectOption('#kind', 'note'); await p.fill('#name', '$1 Silver Certificate'); await p.fill('#series', 'Series 1935'); await p.fill('#value', '12'); await p.fill('#cost', '8'); await p.click('#save');
@@ -103,7 +119,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.click('#iclose');
 
     // data dialog: spot provider with the sandbox having no network
-    await p.click('#dataBtn'); await p.waitForSelector('#spui .chips');
+    await p.click('#menuBtn'); await p.click('#dataBtn'); await p.waitForSelector('#spui .chips');
     ok('provider choices listed', (await p.locator('#spui [data-spsel]').count()) === 5);
     await p.click('[data-spsel="metalcharts"]'); await p.fill('#spKey', 'TESTKEY-ABC'); await p.fill('#spCap', '50'); await p.click('[data-spsave]');
     await p.waitForFunction(() => /Saved/.test(document.getElementById('spmsg').textContent), null, { timeout: 15000 });
@@ -120,6 +136,24 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.click('#numui [data-pol="all"]');
     await p.click('#dclose');
 
+    // sign-in section in Data and security
+    await p.click('#menuBtn'); await p.click('#dataBtn');
+    ok('sign-in section shows the user name', /Brandon/.test(await p.textContent('#authui')));
+    await p.fill('#auCur', 'wrong wrong'); await p.fill('#auPw', 'a brand new password'); await p.fill('#auPw2', 'a brand new password'); await p.click('[data-auset]'); await p.waitForTimeout(1800);
+    ok('wrong current password is refused', /current password is not right/.test(await p.textContent('#aumsg')));
+    await p.fill('#auCur', PW); await p.fill('#auPw', 'a brand new password'); await p.fill('#auPw2', 'a brand new password'); await p.click('[data-auset]'); await p.waitForTimeout(900);
+    ok('password changed', /Saved/.test(await p.textContent('#aumsg'))); curPw = 'a brand new password';
+    await p.click('#dclose');
+
+    // the menu holds Appearance, Data and Sign out
+    await p.click('#menuBtn');
+    ok('menu lists appearance, data and sign out', (await p.locator('#menu button:visible').allTextContents()).join('|') === 'Appearance|Data and security|Sign out');
+    await p.keyboard.press('Escape'); ok('Escape closes the menu', await p.isHidden('#menu'));
+    await p.click('#menuBtn'); await p.click('#lookBtn'); ok('appearance opens from the menu', await p.isVisible('#ldlg')); await p.click('#lclose');
+    await p.click('#menuBtn'); await p.click('#outBtn'); await p.waitForURL(/signin/);
+    await p.fill('#user', 'brandon'); await p.fill('#pass', 'a brand new password'); await p.click('#go'); await p.waitForURL(u => !/signin/.test(u.toString())); await p.waitForSelector('#boot', { state: 'hidden' });
+    ok('signing back in with the new password works', (await p.locator('.card').count()) === 4);
+
     // numista link in the add form
     await p.click('#addBtn'); await p.click('#nlook summary');
     ok('numista search is disabled without a key', await p.isDisabled('#nsearch'));
@@ -130,7 +164,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('export embeds pictures', JSON.stringify(exp).includes('data:image/'));
     fs.writeFileSync(path.join(data, 'backup.json'), JSON.stringify(exp));
     await p.click('[data-pin]', { timeout: 500 }).catch(() => {});
-    await p.click('#dataBtn');
+    await p.click('#menuBtn'); await p.click('#dataBtn');
     await p.setInputFiles('#rfile', path.join(data, 'backup.json')); await p.waitForSelector('#rbtns:not([hidden])');
     await p.click('#rsgo'); await p.waitForFunction(() => /Restored/.test(document.getElementById('rmsg').textContent));
     ok('restore keeps the entries', (await p.locator('.card').count()) === 4);
@@ -150,9 +184,9 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('new-version banner shows', await p.isVisible('#newver'));
 
     // phone layout screenshot
-    const m = await browser.newContext({ httpCredentials: { username: 'me', password: PW }, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    const m = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
     const mp = await open(m); await mp.waitForTimeout(400);
-    await mp.screenshot({ path: path.join(os.tmpdir(), 'sv-mobile.png'), fullPage: false });
+    await mp.click('#menuBtn'); await mp.screenshot({ path: path.join(os.tmpdir(), 'sv-mobile.png'), fullPage: false });
     ok('no horizontal scroll on a phone', await mp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     const csp = errors.filter(e => /Content Security Policy|Refused to/.test(e));
     ok('no CSP violations', csp.length === 0, csp.join(' | '));

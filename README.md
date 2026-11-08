@@ -35,9 +35,14 @@ standard library.
    bash /root/sv-setup/deploy/install.sh git@github.com:pootsounds/smith-vault.git
    ```
 
-5. It prints your login password and starts the service. Open `http://<container address>:8000`.
-   The user name can be anything. The password is also saved in `/etc/smith-vault.env`.
+5. It starts the service. Open `http://<container address>:8000` right away. The first screen
+   lets you choose your own user name and password, or skip the password if the server is only on
+   a private network. Do this promptly: until you do, anyone who reaches the address could set it first.
    You can delete `/root/sv-setup` afterwards.
+
+Change the user name or password, turn the password off, or sign out later from the menu
+(top right) > Data and security > Sign-in. Passwords are stored only as salted hashes.
+A `VAULT_PASSWORD` in `/etc/smith-vault.env` still works as a fallback, but your own choice in the app wins.
 
 ## Put it behind HTTPS (needed for the phone app)
 
@@ -51,14 +56,14 @@ tailscale serve --bg 8000
 
 and open the `https://<name>.<tailnet>.ts.net` address it prints. Nothing is exposed to the
 internet. On the phone, use Share > Add to Home Screen (iPhone) or Install app (Android).
-Avoid opening port 8000 to the public internet: the login uses HTTP Basic, which is only safe
-over HTTPS.
+Avoid opening port 8000 to the public internet. Over plain http the password crosses the network
+unencrypted; HTTPS (Tailscale) fixes that.
 
 ## Updating
 
 Two ways, both back up the database first:
 
-- In the app: Data and security > Updates > Check for updates > Update now. (Needs a password set.)
+- In the app: Data and security > Updates > Check for updates > Update now. (Offered only when a password is required, since it changes the server.)
 - On the server: `smith-vault-update` (or `smith-vault-update --check`).
 
 Open apps show a "new version is ready" bar, and the page reloads onto the new version.

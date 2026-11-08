@@ -20,6 +20,7 @@ def backup_dir():
 SCHEMA = """
 create table if not exists items(id integer primary key, data text not null, updated real);
 create table if not exists settings(k text primary key, v text);
+create table if not exists sessions(h text primary key, exp real);
 create table if not exists type_cache(id integer primary key, ts real, body text);
 create table if not exists spot_history(
  ts real primary key, gold real, silver real, platinum real, palladium real, source text);

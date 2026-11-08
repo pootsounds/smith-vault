@@ -17,6 +17,7 @@ ordinary design changes. Ask only when a choice cannot be undone or could reason
   for the restore preview only; the server is the authority. Pictures must be files in `data/media` (`media.py`).
 - **Network calls** go through `httpc.py` (https only, no redirects, size cap). Custom spot feeds are checked for private addresses.
   Numista pictures only from `*.numista.com`.
+- **Sign-in** is in `auth.py`: own user name and password (PBKDF2 hash) or none, chosen on first run; `VAULT_PASSWORD` is only a fallback. Cookie sessions (hash stored), Basic accepted for scripts. The in-app updater is offered only when a password is required.
 - **Writes require** the `X-SV: 1` header and a matching Origin (CSRF guard with Basic auth). The CSP forbids inline scripts: keep JS in `app.js`.
 - **Money logic** lives in `val()` in `app.js`: bullion = oz x purity x qty x spot; coin = max(unit value, silver melt) x qty;
   note = manual value. Held items are those without `sold`. Do not change valuation without asking.

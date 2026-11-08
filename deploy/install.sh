@@ -47,10 +47,8 @@ fi
 mkdir -p "$HOME_DIR/data"; chown -R smithvault: "$HOME_DIR"; chmod 700 "$HOME_DIR/data"
 
 if [[ ! -f "$ENVFILE" ]]; then
-  PASS=$(python3 -c "import secrets; print(secrets.token_urlsafe(14))")
-  sed "s/^VAULT_PASSWORD=.*/VAULT_PASSWORD=$PASS/" "$APP/.env.example" > "$ENVFILE"
+  cp "$APP/.env.example" "$ENVFILE"
   chown root:smithvault "$ENVFILE"; chmod 640 "$ENVFILE"
-  echo "Login password (also saved in $ENVFILE): $PASS"
 fi
 
 install -m 644 "$APP/deploy/smith-vault.service" /etc/systemd/system/smith-vault.service
@@ -60,5 +58,6 @@ systemctl enable --now smith-vault
 sleep 2
 systemctl --no-pager --lines=3 status smith-vault || true
 echo
-echo "Smith Vault is running on port 8000. Open http://$(hostname -I | awk '{print $1}'):8000 and sign in with any user name and the password above."
+echo "Smith Vault is running. Open http://$(hostname -I | awk '{print $1}'):8000 now to choose your user name and password."
+echo "Do this soon: until you do, anyone who reaches that address can set it first."
 echo "For phones, put it behind HTTPS (see the README: Tailscale)."

@@ -10,7 +10,7 @@ self.addEventListener('fetch', e => {
   if (r.method !== 'GET' || u.origin !== location.origin || u.pathname.startsWith('/api/') ||
       u.pathname.startsWith('/media/') || u.pathname === '/healthz') return;
   e.respondWith(fetch(r).then(res => {
-    if (res.ok) { const c = res.clone(); caches.open(CACHE).then(ca => ca.put(r, c)); }
+    if (res.ok && !res.redirected) { const c = res.clone(); caches.open(CACHE).then(ca => ca.put(r, c)); }
     return res;
   }).catch(() => caches.match(r).then(m => m || (r.mode === 'navigate' ? caches.match('/') : Response.error()))));
 });
