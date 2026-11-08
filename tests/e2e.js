@@ -111,8 +111,9 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.locator('.card', { hasText: 'Peace dollar' }).locator('.open').click();
     const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
     fs.writeFileSync(path.join(data, 'pic.png'), png);
-    await p.setInputFiles('#picType', path.join(data, 'pic.png')); await p.waitForTimeout(800);
-    const st3 = await (await ctx.request.get(base + '/api/state')).json();
+    await p.setInputFiles('#picType', path.join(data, 'pic.png'));
+    let st3 = {};
+    for (let n = 0; n < 50; n++) { st3 = await (await ctx.request.get(base + '/api/state')).json(); if (Object.keys(st3.typeImg).length) break; await p.waitForTimeout(100); }
     const tiUrl = Object.values(st3.typeImg)[0];
     ok('picture stored on the server as a file', /^\/media\/[0-9a-f]{32}\.jpg$/.test(tiUrl || ''), JSON.stringify(st3.typeImg));
     ok('picture file is served', tiUrl && (await ctx.request.get(base + tiUrl)).ok());
@@ -120,7 +121,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
 
     // data dialog: spot provider with the sandbox having no network
     await p.click('#menuBtn'); await p.click('#dataBtn'); await p.waitForSelector('#spui .chips');
-    ok('provider choices listed', (await p.locator('#spui [data-spsel]').count()) === 5);
+    ok('provider choices listed', (await p.locator('#spui [data-spsel]').count()) === 6);
     await p.click('[data-spsel="metalcharts"]'); await p.fill('#spKey', 'TESTKEY-ABC'); await p.fill('#spCap', '50'); await p.click('[data-spsave]');
     await p.waitForFunction(() => /Saved/.test(document.getElementById('spmsg').textContent), null, { timeout: 15000 });
     ok('saved key is never shown again', !(await p.content()).includes('TESTKEY-ABC'));

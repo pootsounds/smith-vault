@@ -34,7 +34,9 @@ PROVIDERS = {
     "metalpriceapi": {"name": "MetalpriceAPI", "site": "https://metalpriceapi.com", "env": "METALPRICEAPI_API_KEY",
                       "cap": 90, "calls": 1,
                       "note": "One call fetches all four metals. Set the budget to your plan's monthly limit."},
-    "goldapi": {"name": "GoldAPI", "site": "https://www.goldapi.io", "env": "GOLDAPI_API_KEY",
+    "goldapicom": {"name": "gold-api.com", "site": "https://gold-api.com", "env": None, "cap": 5000, "calls": 4, "nokey": True,
+                   "note": "Free. No key or account, and no monthly limit on live prices. Fetches each metal separately, so four calls per refresh."},
+    "goldapi": {"name": "GoldAPI.io", "site": "https://www.goldapi.io", "env": "GOLDAPI_API_KEY",
                 "cap": 96, "calls": 4,
                 "note": "Uses four calls per refresh, one per metal. Set the budget to your plan's monthly limit."},
     "custom": {"name": "Custom source", "site": None, "env": None, "cap": 90, "calls": 1,
@@ -83,6 +85,8 @@ def configured(pid=None):
     pid = pid or provider_id()
     if pid == "manual":
         return False
+    if PROVIDERS[pid].get("nokey"):
+        return True
     if pid == "custom":
         c = custom()
         needs_key = "{key}" in (c["url"] + c["header_value"])
@@ -109,7 +113,7 @@ def configure(pid, key=None, monthly_cap=None, custom_cfg=None):
         raise ValueError("Unknown spot price source.")
     if key is not None:
         key = str(key).strip()
-        if pid == "manual":
+        if pid == "manual" or PROVIDERS[pid].get("nokey"):
             raise ValueError("This source does not use a key.")
         if len(key) > 300 or re.search(r"[\r\n\x00]", key):
             raise ValueError("That key does not look valid.")
@@ -166,7 +170,8 @@ def providers_info():
     out = []
     for pid, p in PROVIDERS.items():
         out.append({"id": pid, "name": p["name"], "site": p["site"], "note": p["note"],
-                    "needs_key": pid != "manual", "key_saved": bool(get_key(pid)) if pid != "manual" else False,
+                    "needs_key": pid != "manual" and not p.get("nokey"),
+                    "key_saved": bool(get_key(pid)) if pid != "manual" and not p.get("nokey") else False,
                     "key_from_env": bool(p.get("env") and os.environ.get(p["env"])),
                     "configured": configured(pid), "selected": pid == cur,
                     "budget": {"used": calls_used(pid), "cap": cap(pid), "default_cap": p["cap"],
@@ -314,6 +319,15 @@ def _fetch(pid):
             n = _num(body.get("price")) if isinstance(body, dict) else None
             if n is None or n <= 0:
                 raise SpotError(f"GoldAPI response has no usable price for {metal}.")
+            out[metal] = round(n, 2)
+        return out
+    if pid == "goldapicom":
+        out = {}
+        for metal, code in METALS.items():
+            body = _get(pid, "https://api.gold-api.com/price/" + code)
+            n = _num(body.get("price")) if isinstance(body, dict) else None
+            if n is None or n <= 0:
+                raise SpotError(f"gold-api.com response has no usable price for {metal}.")
             out[metal] = round(n, 2)
         return out
     if pid == "custom":

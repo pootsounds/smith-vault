@@ -18,7 +18,7 @@ let gp={};
 let tab='all',filterMetal='all',typeImg={};
 const ymOf=s=>{const m=String(s||'').trim().match(/^(\d{4})\s*[-\/ ]?\s*([A-Za-z]{1,2})?$/);return m?[m[1],(m[2]||'').toUpperCase()]:null};
 /* server connection */
-const SRCN={metalcharts:'MetalCharts',metalpriceapi:'MetalpriceAPI',goldapi:'GoldAPI',custom:'your custom source'};
+const SRCN={goldapicom:'gold-api.com',metalcharts:'MetalCharts',metalpriceapi:'MetalpriceAPI',goldapi:'GoldAPI',custom:'your custom source'};
 let authInfo={mode:'none',username:''};
 let rev=0,ver='',settings={images_policy:'all',numista:{}},spotInfo=null,spotTs=null,canUpdate=false,spMsg='';
 let snap=new Map(),gpSnap='{}',tiSnap='{}',inflight=0,pending=Promise.resolve(),retryT=null,polling=false;
@@ -519,11 +519,11 @@ async function drawSpot(){
   if(!spData){box.innerHTML='<p class="ld">Loading…</p>';try{spData=await api('GET','/api/spot/providers')}catch(e){box.innerHTML='<p class="ld errmsg">'+esc(e.message)+'</p>';return}}
   if(!spSel)spSel=spData.selected;
   const P=spData.providers,cur=P.find(p=>p.id===spSel)||P[0];
-  const chips=P.map(p=>`<button type="button" data-spsel="${p.id}" aria-pressed="${p.id===cur.id}" style="background:var(--panel);color:var(--text)"><b>${esc(p.name)}</b><small>${p.selected?'In use':p.configured?'Ready':p.id==='manual'?'Type prices in by hand':'Needs setup'}</small></button>`).join('');
+  const chips=P.map(p=>`<button type="button" data-spsel="${p.id}" aria-pressed="${p.id===cur.id}" style="background:var(--panel);color:var(--text)"><b>${esc(p.name)}</b><small>${p.selected?'In use':!p.needs_key&&p.id!=='manual'?'Free, no key':p.configured?'Ready':p.id==='manual'?'Type prices in by hand':'Needs setup'}</small></button>`).join('');
   let f=`<p class="ld" style="margin-top:12px">${esc(cur.note)}${cur.site?` <a class="lk" style="margin:0" href="${esc(cur.site)}" target="_blank" rel="noopener">${esc(cur.site.replace('https://',''))}</a>`:''}</p>`;
   if(cur.id!=='manual'){
     const b=cur.budget;
-    f+=`<div class="spform">`+(cur.key_from_env?`<p class="ld">The key is set in the server's .env file.</p>`:`<label>${cur.id==='custom'?'Key (optional, used where the address or header has {key})':'API key'}<input id="spKey" type="password" autocomplete="off" placeholder="${cur.key_saved?'Saved. Paste a new key to replace it':'Paste your key'}"></label>`)
+    f+=`<div class="spform">`+(!cur.needs_key?'':cur.key_from_env?`<p class="ld">The key is set in the server's .env file.</p>`:`<label>${cur.id==='custom'?'Key (optional, used where the address or header has {key})':'API key'}<input id="spKey" type="password" autocomplete="off" placeholder="${cur.key_saved?'Saved. Paste a new key to replace it':'Paste your key'}"></label>`)
       +`<label>Monthly call budget<input id="spCap" type="number" min="0" max="100000" value="${b.cap}"></label><p class="use">Used ${b.used} of ${b.cap} this month. Each refresh uses ${b.calls_per_refresh} call${b.calls_per_refresh>1?'s':''}. Set the budget to your plan's real limit so Smith Vault stops before you pay for extra.</p>`
       +(cur.id==='custom'?customForm(spData.custom):'')+`</div>`;
   }

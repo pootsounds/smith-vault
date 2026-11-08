@@ -283,6 +283,23 @@ class SpotApi(Base):
         self.assertEqual(st["spot"]["prices"]["silver"], 52.25)
         self.assertNotIn("SECRETKEY123", json.dumps(st))
 
+    def test_free_source_needs_no_key(self):
+        prices = {"XAU": 4100.25, "XAG": 52.5, "XPT": 1650.0, "XPD": 1500.0}
+
+        def fake(url, headers=None, params=None, timeout=20, max_bytes=1_000_000):
+            self.calls.append(url)
+            return httpc.Resp(200, json.dumps({"symbol": url[-3:], "price": prices[url[-3:]], "currency": "USD"}).encode(), "")
+        httpc.get = fake
+        s, j, *_ = self.e.req("PUT", "/api/spot/provider", {"provider": "goldapicom"})
+        self.assertEqual(s, 200)
+        row = [p for p in j["providers"] if p["id"] == "goldapicom"][0]
+        self.assertEqual((row["needs_key"], row["configured"]), (False, True))
+        s, j, *_ = self.e.req("POST", "/api/spot/refresh")
+        self.assertEqual((s, j["prices"]["gold"], j["prices"]["palladium"]), (200, 4100.25, 1500.0))
+        self.assertEqual(sorted(u[-3:] for u in self.calls), ["XAG", "XAU", "XPD", "XPT"])
+        self.assertTrue(all(u.startswith("https://api.gold-api.com/price/") for u in self.calls))
+        self.assertEqual(self.e.req("PUT", "/api/spot/provider", {"provider": "goldapicom", "key": "abc"})[0], 400)
+
     def test_manual_prices_and_validation(self):
         s, j, *_ = self.e.req("PUT", "/api/spot/manual", {"gold": 4321})
         self.assertEqual((s, j["prices"]["gold"]), (200, 4321))

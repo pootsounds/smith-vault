@@ -7,7 +7,7 @@ on your phone.
 - Bullion valued by metal, weight, and purity at spot. Classic US silver coins valued at the
   higher of your own grade price or silver melt.
 - Gain and loss by metal, sold items and realized gains, search and sort, a hide-amounts button.
-- Prices from MetalCharts (default), MetalpriceAPI, GoldAPI, any JSON feed you point it at, or
+- Prices from MetalCharts (default), gold-api.com (free, no key), MetalpriceAPI, GoldAPI.io, any JSON feed you point it at, or
   typed by hand. A monthly call budget stops it before your plan's limit.
 - Optional Numista lookup, with each picture's credit and license shown on the card.
 - Your own pictures, CSV export, full backup and restore.
@@ -85,7 +85,7 @@ your pictures. Database copies are kept automatically before every update and re
 
 Choose the source under Data and security. Keys can be pasted there (stored in the server's
 private data folder, never sent back to the browser) or set in `/etc/smith-vault.env`.
-A custom source can be any https JSON feed; addresses on private networks are refused unless
+gold-api.com is free and needs no key or account: pick it and press Use. A custom source can be any https JSON feed; addresses on private networks are refused unless
 `SPOT_ALLOW_PRIVATE=1`.
 
 ## What has and has not been checked
