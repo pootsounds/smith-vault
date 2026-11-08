@@ -101,6 +101,45 @@ def obverse_info(t):
             "lic_name": o.get("picture_license_name"), "lic_url": o.get("picture_license_url")}
 
 
+def _num(v):
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return None
+    return round(v, 2) if v >= 0 else None
+
+
+def unc_price(tid, year, mint=""):
+    """Numista's uncirculated price (USD) for the issue of this year (and mint, if given).
+    Returns a dict to store on the item. Never raises for 'no price': the reason is kept so
+    the app can show it. Response shapes are from Numista's documentation, not a live check."""
+    year = str(year or "").strip()
+    now = time.time()
+    if not re.fullmatch(r"\d{4}", year):
+        return {"unc": None, "msg": "Add a year to the coin to get its Numista price.", "ts": now}
+    data = _get("/types/%d/issues" % tid, lang="en")
+    rows = data if isinstance(data, list) else (data.get("issues") if isinstance(data, dict) else None) or []
+    rows = [r for r in rows if isinstance(r, dict) and isinstance(r.get("id"), int)
+            and str(r.get("gregorian_year") or r.get("year") or "") == year]
+    if not rows:
+        return {"unc": None, "year": year, "msg": "Numista lists no %s issue of this coin." % year, "ts": now}
+    mint = str(mint or "").strip().upper()
+    pick = next((r for r in rows if mint and str(r.get("mint_letter") or "").upper() == mint), None)
+    note = ""
+    if pick is None:
+        pick = rows[0]
+        if mint or len(rows) > 1:
+            note = "Used the first %s issue Numista lists; mint marks may differ." % year
+    data = _get("/types/%d/issues/%d/prices" % (tid, pick["id"]), currency="USD", lang="en")
+    if not isinstance(data, dict) or str(data.get("currency") or "USD").upper() != "USD":
+        return {"unc": None, "year": year, "msg": "Numista gave no price in dollars.", "ts": now}
+    unc = next((_num(x.get("price")) for x in data.get("prices") or []
+                if isinstance(x, dict) and str(x.get("grade") or "").lower() == "unc"), None)
+    if unc is None:
+        return {"unc": None, "year": year, "msg": "Numista has no uncirculated price for %s." % year, "ts": now}
+    return {"unc": unc, "year": year, "msg": note, "ts": now}
+
+
 def download(url, tid):
     """Pictures are only fetched from numista.com itself, over https, with no redirects."""
     u = urlparse(url or "")
@@ -135,8 +174,18 @@ def attach(item_id, tid, force=False):
         nimg = sanitize.clean_nimg({"file": fn, "credit": info["credit"], "credit_url": info["credit_url"],
                                     "lic_name": info["lic_name"], "lic_url": info["lic_url"], "ts": time.time()})
 
+    price = None
+    cur = next((i for i in db.all_items() if i["id"] == item_id), None)
+    if cur:
+        try:
+            price = unc_price(tid, cur.get("nyear") or cur.get("year"), cur.get("mint") if cur.get("kind") == "coin" else "")
+        except NumistaError as e:
+            price = {"unc": None, "msg": str(e), "ts": time.time()}
+
     def apply(it):
         it["nid"] = tid
+        if price:
+            it["nprice"] = price
         if nimg:
             it["nimg"] = nimg
         else:

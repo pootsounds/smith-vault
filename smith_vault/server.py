@@ -142,6 +142,8 @@ def api_sync(h, q, body):
         old = existing.get(it["id"])
         if old and old.get("nid") == it.get("nid") and old.get("nimg") and not it.get("nimg"):
             it["nimg"] = old["nimg"]          # the Numista picture is owned by the server
+        if old and old.get("nid") == it.get("nid") and old.get("nprice") and not it.get("nprice"):
+            it["nprice"] = old["nprice"]
         clean.append(it)
     ids = [int(x) for x in dels if isinstance(x, int) and not isinstance(x, bool)]
     gp = sanitize.grade_prices(d["gp"]) if "gp" in d else None

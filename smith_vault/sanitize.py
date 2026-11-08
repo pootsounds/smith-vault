@@ -44,6 +44,14 @@ def clean_nimg(n):
             "ts": num(n.get("ts"))}
 
 
+def clean_nprice(n):
+    if not isinstance(n, dict):
+        return None
+    unc = n.get("unc")
+    unc = round(num(unc), 2) if isinstance(unc, (int, float)) and not isinstance(unc, bool) and unc >= 0 else None
+    return {"unc": unc, "year": txt(n.get("year"), 4), "msg": txt(n.get("msg"), 160), "ts": num(n.get("ts"))}
+
+
 def item(r, taken, now_ms=None, img_fn=media.normalize):
     """One item, or None if it is not usable. `taken` is the set of ids already used."""
     if not isinstance(r, dict) or r.get("kind") not in KINDS or not isinstance(r.get("name"), str) \
@@ -82,6 +90,12 @@ def item(r, taken, now_ms=None, img_fn=media.normalize):
         nimg = clean_nimg(r.get("nimg"))
         if nimg:
             it["nimg"] = nimg
+        ny = txt(r.get("nyear"), 4)
+        if re.fullmatch(r"\d{4}", ny):
+            it["nyear"] = ny
+        nprice = clean_nprice(r.get("nprice"))
+        if nprice:
+            it["nprice"] = nprice
     return it
 
 

@@ -354,6 +354,14 @@ class NumistaApi(Base):
             if url.endswith("/types") and params:
                 return httpc.Resp(200, json.dumps({"types": [{"id": 5, "title": "Peace dollar", "issuer": {"name": "USA"},
                                   "min_year": 1921, "max_year": 1935}]}).encode(), "")
+            if url.endswith("/types/5/issues"):
+                return httpc.Resp(200, json.dumps([{"id": 11, "year": 1922, "mint_letter": ""},
+                                  {"id": 12, "year": 1923, "gregorian_year": 1923, "mint_letter": "D"},
+                                  {"id": 13, "year": 1923, "gregorian_year": 1923, "mint_letter": "S"}]).encode(), "")
+            if "/issues/" in url and url.endswith("/prices"):
+                self.priced = url
+                return httpc.Resp(200, json.dumps({"currency": "USD", "prices": [
+                    {"grade": "f", "price": 30}, {"grade": "unc", "price": 123.456}]}).encode(), "")
             if "/types/5" in url:
                 return httpc.Resp(200, json.dumps({"title": "Peace dollar", "obverse": {
                     "picture": "https://en.numista.com/catalogue/photos/x.jpg", "picture_copyright": "Someone",
@@ -379,7 +387,19 @@ class NumistaApi(Base):
         self.assertEqual((it["nid"], it["nimg"]["lic_name"], it["nimg"]["credit"]), (5, "CC BY-SA 3.0", "Someone"))
         self.assertEqual(self.e.req("GET", "/media/" + it["nimg"]["file"])[0], 200)
         s, st, *_ = self.e.req("GET", "/api/state")
-        self.assertEqual(st["settings"]["numista"]["used"], 2)
+        self.assertEqual(st["settings"]["numista"]["used"], 4)
+        self.assertTrue(self.priced.endswith("/issues/13/prices"))      # 1923, mint S
+        self.assertEqual((it["nprice"]["unc"], it["nprice"]["year"]), (123.46, "1923"))
+        # an optional separate year wins, and a year Numista does not list is explained
+        c2 = dict(COIN, id=COIN["id"] + 5, nid=5, nyear="1930")
+        self.e.req("POST", "/api/sync", {"upsert": [c2]})
+        s, it2, *_ = self.e.req("POST", "/api/numista/attach", {"id": c2["id"], "nid": 5})
+        self.assertIsNone(it2["nprice"]["unc"])
+        self.assertIn("1930", it2["nprice"]["msg"])
+        # a stale client save does not wipe the stored price
+        self.e.req("POST", "/api/sync", {"upsert": [dict(COIN, nid=5, qty=3)]})
+        s, st, *_ = self.e.req("GET", "/api/state")
+        self.assertEqual(next(x for x in st["items"] if x["id"] == COIN["id"])["nprice"]["unc"], 123.46)
         self.assertNotIn("NKEY", json.dumps(st))
 
     def test_images_policy_off_downloads_nothing(self):

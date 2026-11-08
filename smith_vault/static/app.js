@@ -232,6 +232,7 @@ function detail(id,mode){
     if(i.kind==='bullion'){const pz=i.oz*i.purity*q;if(pz>0&&paid>0){const ref=i.sbuy>0?i.sbuy:spot[i.metal];F.push([i.sbuy>0?'Premium over spot when bought':"Paid over today's spot",prem(paid/pz,ref)])}}
     if(i.date)F.push(['Bought',esc(fmtYmd(i.date))]);if(i.dealer)F.push(['Bought from',esc(i.dealer)]);if(i.cert)F.push(['Cert number',esc(i.cert)]);if(i.loc)F.push(['Stored',esc(i.loc)]);if(i.notes)F.push(['Notes',esc(i.notes)]);
     if(i.added)F.push(['Added',fmtDate(i.added)]);
+    if(i.nid&&i.nprice)F.push(['Numista uncirculated'+(i.nprice.year?' ('+esc(i.nprice.year)+')':''),i.nprice.unc!=null?usd2(i.nprice.unc)+(i.nprice.msg?' <small>'+esc(i.nprice.msg)+'</small>':''):'<small>'+esc(i.nprice.msg||'No price')+'</small>']);
     if(i.nid)F.push(['Numista',`<a href="https://en.numista.com/catalogue/pieces${i.nid}.html" target="_blank" rel="noopener">N#${i.nid}</a>`]);
     F.push(['Paid in total',usd2(paid)],['Gain or loss',gainTxt(d,paid)]);
   }
@@ -393,7 +394,9 @@ function attachNumista(id,nid){
   pending=pending.then(()=>api('POST','/api/numista/attach',{id,nid})).then(u=>{
     const l=items.find(x=>x.id===id);if(!l)return;
     if(u.nimg)l.nimg=u.nimg;else delete l.nimg;
-    const o=JSON.parse(snap.get(id)||'null');if(o){if(u.nimg)o.nimg=u.nimg;else delete o.nimg;snap.set(id,JSON.stringify(o))}
+    if(u.nprice)l.nprice=u.nprice;else delete l.nprice;
+    const o=JSON.parse(snap.get(id)||'null');if(o){if(u.nimg)o.nimg=u.nimg;else delete o.nimg;if(u.nprice)o.nprice=u.nprice;else delete o.nprice;snap.set(id,JSON.stringify(o))}
+    if((l.kind==='coin'||l.kind==='note')&&u.nprice&&u.nprice.unc!=null&&!l.value){l.value=u.nprice.unc;save()}
     render();if($('idlg').open&&openId)detail(openId,openMode);
   }).catch(e=>{spMsg='Numista: '+e.message;render()});
 }
@@ -405,7 +408,7 @@ function editEntry(id){
   if(i.kind==='bullion'){$('metal').value=i.metal;$('purity').value=i.purity;$('oz').value=i.oz;$('qty').value=i.qty||1;$('sbuy').value=i.sbuy||''}
   else if(i.kind==='coin'){$('ctype').value=i.ctype;$('aswx').value=i.ctype==='Other silver coin'?(i.asw||''):'';$('cqty').value=i.qty||1;$('year').value=i.year||'';$('mint').value=i.mint||'';$('grade').value=i.grade||'';$('value').value=i.value||0;$('follow').checked=!!i.follow}
   else{$('series').value=i.series||'';$('grade').value=i.grade||'';$('value').value=i.value||0}
-  $('pdate').value=i.date||'';$('dealer').value=i.dealer||'';$('cert').value=i.cert||'';$('loc').value=i.loc||'';$('fnotes').value=i.notes||'';
+  $('nyear').value=i.nyear||'';$('pdate').value=i.date||'';$('dealer').value=i.dealer||'';$('cert').value=i.cert||'';$('loc').value=i.loc||'';$('fnotes').value=i.notes||'';
   $('more').open=!!(i.date||i.dealer||i.cert||i.loc||i.notes||i.sbuy);
   fill();$('dtitle').textContent='Edit entry';$('save').textContent='Save changes';$('dlg').showModal();
 }
@@ -418,13 +421,13 @@ $('f').addEventListener('submit',e=>{
   else if(k==='coin'){const o=$('ctype').selectedOptions[0];Object.assign(it,{ctype:o.text,asw:o.text==='Other silver coin'?Math.max(0,+$('aswx').value||0):+o.dataset.asw,year:$('year').value.trim(),mint:$('mint').value.trim().toUpperCase(),series:'',grade:$('grade').value,value:+$('value').value||0,follow:$('follow').checked,qty:+$('cqty').value||1})}
   else Object.assign(it,{series:$('series').value,grade:$('grade').value,value:+$('value').value||0,qty:1});
   const pf=$('photo').files[0],nid=formNid;
-  if(nid)it.nid=nid;
+  if(nid){it.nid=nid;const ny=$('nyear').value.trim();if(/^\d{4}$/.test(ny))it.nyear=ny}
   const done=()=>{
-    let saved=it,prevNid=0;
-    if(eid){const ex=items.find(x=>x.id==eid);if(ex){prevNid=ex.nid||0;const keep={id:ex.id,added:ex.added,img:it.img||ex.img,sold:ex.sold,nimg:prevNid===nid?ex.nimg:undefined};Object.assign(ex,it,keep);
-      if(!ex.img)delete ex.img;if(!ex.sold)delete ex.sold;if(!nid){delete ex.nid;delete ex.nimg}else if(!ex.nimg)delete ex.nimg;saved=ex}}
+    let saved=it,prevNid=0,yrChanged=false;
+    if(eid){const ex=items.find(x=>x.id==eid);if(ex){prevNid=ex.nid||0;yrChanged=(ex.nyear||ex.year||'')!==(it.nyear||it.year||'')||ex.mint!==it.mint;const keep={id:ex.id,added:ex.added,img:it.img||ex.img,sold:ex.sold,nimg:prevNid===nid?ex.nimg:undefined,nprice:prevNid===nid?ex.nprice:undefined};Object.assign(ex,it,keep);
+      if(!ex.img)delete ex.img;if(!ex.sold)delete ex.sold;if(!ex.nprice)delete ex.nprice;if(!ex.nyear)delete ex.nyear;if(!nid){delete ex.nid;delete ex.nimg;delete ex.nprice;delete ex.nyear}else if(!ex.nimg)delete ex.nimg;saved=ex}}
     else items.unshift(it);
-    save();if(nid&&nid!==prevNid)attachNumista(saved.id,nid);
+    save();if(nid&&(nid!==prevNid||yrChanged))attachNumista(saved.id,nid);
     render();if($('idlg').open&&openId)detail(openId,eid?'entry':openMode);
   };
   if(pf)shrink(pf).then(upload).then(u=>{it.img=u;done()}).catch(()=>{alert('That picture could not be saved. The item was saved without it.');done()});else done();

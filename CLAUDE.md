@@ -56,7 +56,7 @@ CI runs the same. If you change `static/`, the version shown in the app changes 
 ## Known unverified things
 
 - Live response shapes of MetalCharts, MetalpriceAPI, GoldAPI and Numista picture fields were not checked against real accounts.
-  Parsers are written from documentation; if a real response differs, fix the parser and add the real shape as a test.
+  Numista issue and price shapes (`/types/{id}/issues`, `/issues/{id}/prices`, grade `unc`) are also from documentation only. Parsers are written from documentation; if a real response differs, fix the parser and add the real shape as a test.
 - `deploy/install.sh` has been syntax-checked but not run on a fresh container.
 - The Google font "Abril Fatface" (brand name) loads from Google Fonts; offline it falls back to Georgia.
 - The PIN lock is a screen hider, not security. The server password plus HTTPS/Tailscale is the security.
