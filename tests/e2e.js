@@ -108,6 +108,15 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.fill('#cqty', '3'); await p.fill('#cost', '225'); await p.click('#save'); await p.waitForTimeout(400);
     await p.click('[data-sell]'); await p.fill('#sqty', '1'); await p.fill('#sprice', '90'); await p.click('#sgo'); await p.waitForTimeout(400);
     await p.click('#iclose');
+    // change the type of an item after it was added: the paper note becomes a silver bullion piece
+    await p.locator('.card', { hasText: '$1 Silver Certificate' }).locator('.open').click();
+    await p.click('[data-entry]'); await p.click('[data-edit]');
+    ok('type can be changed while editing', await p.$eval('#kind', e => !e.disabled));
+    await p.selectOption('#kind', 'bullion'); await p.selectOption('#metal', 'silver'); await p.fill('#oz', '1'); await p.click('#save'); await p.waitForTimeout(700);
+    await p.click('#iclose').catch(() => {});
+    const stT = await (await ctx.request.get(base + '/api/state')).json();
+    const sc = stT.items.find(i => /\$1 Silver Certificate/.test(i.name));
+    ok('item switched type and dropped the old type fields', !!sc && sc.kind === 'bullion' && sc.metal === 'silver' && !('series' in sc) && !('value' in sc), JSON.stringify(sc));
     ok('partial sale lands in Sold', /Sold/.test(await p.textContent('#sold')) && /1 sale/.test(await p.textContent('#sold')));
     const st2 = await (await ctx.request.get(base + '/api/state')).json();
     ok('server records the sale and the remainder', st2.items.filter(i => i.sold).length === 1 && st2.items.find(i => i.ctype === 'Peace dollar' && !i.sold).qty === 2);

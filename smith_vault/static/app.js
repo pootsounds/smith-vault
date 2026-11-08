@@ -457,7 +457,7 @@ function attachNumista(id,nid){
 function newForm(){formNid=0;formNtitle='';$('nq').value='';$('nres').innerHTML='';drawNumistaForm();editId=null;$('kind').disabled=false;$('save').textContent='Save item';$('f').reset();$('more').open=false;toggle();$('dtitle').textContent='Add to vault'}
 function editEntry(id){
   const i=items.find(x=>x.id==id);if(!i)return;
-  newForm();editId=i.id;formNid=i.nid||0;drawNumistaForm();$('kind').value=i.kind;$('kind').disabled=true;toggle();
+  newForm();editId=i.id;formNid=i.nid||0;drawNumistaForm();$('kind').value=i.kind;toggle();
   $('name').value=i.name||'';$('cost').value=i.cost||0;
   if(i.kind==='bullion'){$('metal').value=i.metal;$('purity').value=i.purity;$('oz').value=i.oz;$('qty').value=i.qty||1;$('sbuy').value=i.sbuy||''}
   else if(i.kind==='coin'){$('ctype').value=i.ctype;$('aswx').value=i.ctype==='Other silver coin'?(i.asw||''):'';$('cqty').value=i.qty||1;$('year').value=i.year||'';$('mint').value=i.mint||'';$('grade').value=i.grade||'';$('value').value=i.value||0;$('follow').checked=!!i.follow}
@@ -480,7 +480,7 @@ $('f').addEventListener('submit',e=>{
   if(k!=='coin'){const y=$('year').value.trim();if(/^\d{4}$/.test(y))it.year=y}
   const done=()=>{
     let saved=it,prevNid=0,yrChanged=false;
-    if(eid){const ex=items.find(x=>x.id==eid);if(ex){prevNid=ex.nid||0;yrChanged=(ex.year||ex.nyear||'')!==(it.year||'')||ex.mint!==it.mint;const keep={id:ex.id,added:ex.added,img:it.img||ex.img,sold:ex.sold,nimg:prevNid===nid?ex.nimg:undefined,nprice:prevNid===nid?ex.nprice:undefined};Object.assign(ex,it,keep);if(k!=='coin'&&!it.year)delete ex.year;
+    if(eid){const ex=items.find(x=>x.id==eid);if(ex){prevNid=ex.nid||0;yrChanged=(ex.year||ex.nyear||'')!==(it.year||'')||ex.mint!==it.mint||ex.kind!==it.kind;const keep={id:ex.id,added:ex.added,img:it.img||ex.img,sold:ex.sold,nimg:prevNid===nid?ex.nimg:undefined,nprice:prevNid===nid?ex.nprice:undefined};if(ex.kind!==it.kind)['metal','purity','oz','sbuy','ctype','asw','mint','follow','series','grade','value','shape'].forEach(f=>delete ex[f]);Object.assign(ex,it,keep);if(k!=='coin'&&!it.year)delete ex.year;
       if(!ex.img)delete ex.img;if(!ex.sold)delete ex.sold;if(!ex.nprice)delete ex.nprice;delete ex.nyear;if(!ex.year)delete ex.year;if(!it.nman)delete ex.nman;if(!nid){delete ex.nid;delete ex.nimg;delete ex.nprice;delete ex.ngrade;delete ex.nman}else if(!ex.nimg)delete ex.nimg;saved=ex}}
     else items.unshift(it);
     save();if(nid&&(nid!==prevNid||yrChanged))attachNumista(saved.id,nid);
