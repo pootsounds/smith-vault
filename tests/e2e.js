@@ -47,6 +47,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
     const p = await open(ctx, 'setup');
     ok('set up and signed in', true);
+    ok('password managers are told to leave search alone', (await p.getAttribute('#q', 'data-bwignore')) === 'true' && (await p.getAttribute('#pin', 'data-1p-ignore')) === 'true');
     ok('empty vault shows first-run message', /Nothing here yet/.test(await p.textContent('#grid')));
     ok('total is zero', /\$0/.test(await p.textContent('#total')));
     ok('spot status shown', /Starting prices|Add your MetalCharts/.test(await p.textContent('#spstat')), await p.textContent('#spstat'));

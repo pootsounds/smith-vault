@@ -17,6 +17,10 @@ const CTYPES=COINS.filter(c=>!/^Other/.test(c[0])).map(c=>c[0]);
 let gp={};
 let tab='all',filterMetal='all',typeImg={};
 const ymOf=s=>{const m=String(s||'').trim().match(/^(\d{4})\s*[-\/ ]?\s*([A-Za-z]{1,2})?$/);return m?[m[1],(m[2]||'').toUpperCase()]:null};
+/* Password managers should only offer to fill the sign-in and password fields, not search or key boxes. */
+function quietPM(root){(root||document).querySelectorAll('input:not([id^="au"]):not(#user):not(#pass):not(#pass2)').forEach(i=>{
+  i.setAttribute('data-bwignore','true');i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');i.setAttribute('data-form-type','other');if(!i.hasAttribute('autocomplete'))i.setAttribute('autocomplete','off')})}
+quietPM();
 /* server connection */
 const SRCN={goldapicom:'gold-api.com',metalcharts:'MetalCharts',metalpriceapi:'MetalpriceAPI',goldapi:'GoldAPI',custom:'your custom source'};
 let authInfo={mode:'none',username:''};
@@ -537,7 +541,7 @@ async function drawSpot(){
       +(cur.id==='custom'?customForm(spData.custom):'')+`</div>`;
   }
   f+=`<div class="picbtns" style="margin-top:12px"><button type="button" class="pbtn gold" data-spsave="1">${cur.selected?'Save changes':'Use '+esc(cur.name)}</button></div><p class="ld" id="spmsg" role="status" style="margin-top:8px"></p>`;
-  box.innerHTML='<div class="chips">'+chips+'</div>'+f;
+  box.innerHTML='<div class="chips">'+chips+'</div>'+f;quietPM(box);
 }
 async function spSave(){
   const msg=$('spmsg'),cur=spData.providers.find(p=>p.id===spSel),body={provider:spSel};
@@ -613,7 +617,7 @@ async function updApply(){
 }
 function reloadApp(){const go=()=>location.reload();if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>r?r.update():0).then(go,go);else go()}
 function drawData(){
-  drawSpot();drawNum();drawUpd();drawAuth();
+  drawSpot();drawNum();drawUpd();drawAuth();quietPM($('ddlg'));
   $('lockui').innerHTML=(pinHash
     ?`<p class="ld" style="color:var(--text)">App lock is on.</p><div class="picbtns"><button type="button" class="pbtn" data-pin="now">Lock now</button><button type="button" class="pbtn" data-pin="off">Turn off lock</button></div><label>Change PIN (4 to 8 digits)<input id="pinNew" type="password" inputmode="numeric" autocomplete="off"></label><div class="picbtns" style="margin-top:10px"><button type="button" class="pbtn" data-pin="set">Change PIN</button></div>`
     :`<label>New PIN (4 to 8 digits)<input id="pinNew" type="password" inputmode="numeric" autocomplete="off"></label><div class="picbtns" style="margin-top:10px"><button type="button" class="pbtn gold" data-pin="set">Turn on lock</button></div>`)+`<p class="ld" id="pinmsg" role="status" style="margin-top:8px"></p>`;
