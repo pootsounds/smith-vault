@@ -156,6 +156,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.click('#menuBtn'); await p.click('#dataBtn');
     await p.fill('#pinNew', '2468'); await p.click('[data-pin="set"]'); await p.waitForSelector('[data-pin="now"]');
     await p.click('[data-pin="now"]'); await p.waitForSelector('#lock:not([hidden])');
+    ok('no password box while the lock shows', (await p.locator('input[type=password]').count()) === 0);
     await p.type('#pin', '1111', { delay: 40 }); await p.waitForTimeout(300);
     ok('wrong PIN is refused without pressing anything', /does not match/.test(await p.textContent('#pinerr')) && await p.isVisible('#lock'));
     await p.type('#pin', '2468', { delay: 40 }); await p.waitForSelector('#lock', { state: 'hidden', timeout: 5000 });

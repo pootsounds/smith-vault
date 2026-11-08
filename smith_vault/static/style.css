@@ -210,3 +210,5 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 #menu[hidden]{display:none}
 .bar #menu button{border:0;border-radius:6px;text-align:left;padding:10px 12px;font:500 14px var(--sans)}
 .bar #menu button:hover,.bar #menu button:focus-visible{background:var(--line);outline:none}
+
+#pin{-webkit-text-security:disc}

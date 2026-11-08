@@ -23,7 +23,8 @@ function quietPM(root){(root||document).querySelectorAll('input:not([id^="au"]):
   i.setAttribute('data-bwignore','true');i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');i.setAttribute('data-form-type','other');if(!i.hasAttribute('autocomplete'))i.setAttribute('autocomplete','off')})}
 quietPM();
 /* Keep password boxes out of the page unless one is on screen, so password managers do not mistake the page for a login form. */
-$('ddlg').addEventListener('close',()=>{['spui','numui','updui','authui','lockui'].forEach(id=>{$(id).innerHTML=''})});
+const clearBoxes=()=>['spui','numui','updui','authui','lockui'].forEach(id=>{$(id).innerHTML=''});
+$('ddlg').addEventListener('close',clearBoxes);
 /* server connection */
 const SRCN={goldapicom:'gold-api.com',metalcharts:'MetalCharts',metalpriceapi:'MetalpriceAPI',goldapi:'GoldAPI',custom:'your custom source'};
 let authInfo={mode:'none',username:''};
@@ -507,7 +508,9 @@ async function doRestore(){
 /* app lock */
 let pinHash='',pinLen=0;try{pinHash=localStorage.getItem('vault-pin')||'';pinLen=+localStorage.getItem('vault-pinlen')||0}catch(e){}
 const hashPin=async s=>{try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('vault:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let n=0;for(const c of 'vault:'+s)n=(n*31+c.charCodeAt(0))|0;return 'x'+n}};
-function lockNow(){if(!pinHash)return;$('pin').type='password';document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.documentElement.dataset.locked='1';$('lock').hidden=false;$('pin').value='';$('pinerr').textContent='';setTimeout(()=>$('pin').focus(),30)}
+/* Dots come from styling, so the page never holds a password box a password manager could latch onto. Browsers without it fall back to a real one only while the lock shows. */
+const DISC=!!(window.CSS&&CSS.supports&&CSS.supports('-webkit-text-security','disc'));
+function lockNow(){if(!pinHash)return;if(!DISC)$('pin').type='password';document.querySelectorAll('dialog[open]').forEach(d=>d.close());clearBoxes();document.documentElement.dataset.locked='1';$('lock').hidden=false;$('pin').value='';$('pinerr').textContent='';setTimeout(()=>$('pin').focus(),30)}
 let pinFails=0;
 async function tryUnlock(){
   const h=await hashPin($('pin').value);
