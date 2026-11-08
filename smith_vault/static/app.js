@@ -357,6 +357,7 @@ function fill(){if($('kind').value!=='coin')return;$('aswLab').hidden=$('ctype')
 const eb=(t,g)=>'https://www.ebay.com/sch/i.html?_nkw='+encodeURIComponent(t+' '+g)+'&LH_Sold=1&LH_Complete=1';
 function gdraw(){const t=$('gtype').value;$('gtable').innerHTML=GRADES.map(g=>`<label>${g} <a class="eb" href="${eb(t,g)}" target="_blank" rel="noopener">eBay sold</a><input type="number" step="0.01" min="0" data-g="${g}" value="${(gp[t]||{})[g]??''}"></label>`).join('')}
 document.addEventListener('input',e=>{
+  if(e.target.id==='pin')autoPin();
   if(e.target.id==='grade')fill();
   if(e.target.id==='q'){qstr=e.target.value.trim();renderGrid()}
   if(e.target.id==='sqty')repriceSell();
@@ -494,7 +495,7 @@ async function doRestore(){
 }
 
 /* app lock */
-let pinHash='';try{pinHash=localStorage.getItem('vault-pin')||''}catch(e){}
+let pinHash='',pinLen=0;try{pinHash=localStorage.getItem('vault-pin')||'';pinLen=+localStorage.getItem('vault-pinlen')||0}catch(e){}
 const hashPin=async s=>{try{const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('vault:'+s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}catch(e){let n=0;for(const c of 'vault:'+s)n=(n*31+c.charCodeAt(0))|0;return 'x'+n}};
 function lockNow(){if(!pinHash)return;document.querySelectorAll('dialog[open]').forEach(d=>d.close());document.documentElement.dataset.locked='1';$('lock').hidden=false;$('pin').value='';$('pinerr').textContent='';setTimeout(()=>$('pin').focus(),30)}
 let pinFails=0;
@@ -503,13 +504,21 @@ async function tryUnlock(){
   if(h===pinHash){pinFails=0;delete document.documentElement.dataset.locked;$('lock').hidden=true;$('pin').value='';$('pinerr').textContent=''}
   else{pinFails++;$('pin').value='';$('pinerr').textContent='That PIN does not match.';await new Promise(r=>setTimeout(r,Math.min(pinFails,5)*400))}
 }
+/* Opens by itself on the last digit. The length is remembered when the PIN is set; for a PIN set before that,
+   it opens as soon as the digits match and only complains at 8 digits or when you press Unlock. */
+async function autoPin(){
+  const v=$('pin').value;if(!/^\d{4,8}$/.test(v))return;
+  if(pinLen){if(v.length===pinLen)tryUnlock();return}
+  if(v.length===8)return tryUnlock();
+  const h=await hashPin(v);if($('pin').value===v&&h===pinHash)tryUnlock();
+}
 async function pinAction(a){
   if(a==='now'){$('ddlg').close();lockNow();return}
-  if(a==='off'){pinHash='';try{localStorage.removeItem('vault-pin')}catch(e){}drawData();$('pinmsg').textContent='App lock is off.';return}
+  if(a==='off'){pinHash='';pinLen=0;try{localStorage.removeItem('vault-pin');localStorage.removeItem('vault-pinlen')}catch(e){}drawData();$('pinmsg').textContent='App lock is off.';return}
   if(a==='set'){
     const v=$('pinNew').value.trim();if(!/^\d{4,8}$/.test(v)){$('pinmsg').textContent='Use 4 to 8 digits.';return}
     const h=await hashPin(v);try{localStorage.setItem('vault-pin',h)}catch(e){$('pinmsg').textContent='This browser would not store the PIN.';return}
-    pinHash=h;drawData();$('pinmsg').textContent='App lock is on. Vault will ask for this PIN each time it opens.';
+    pinHash=h;pinLen=v.length;try{localStorage.setItem('vault-pinlen',v.length)}catch(e){}drawData();$('pinmsg').textContent='App lock is on. Vault will ask for this PIN each time it opens.';
   }
 }
 let spSel=null,spData=null;

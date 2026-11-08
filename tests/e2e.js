@@ -146,6 +146,16 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('password changed', /Saved/.test(await p.textContent('#aumsg'))); curPw = 'a brand new password';
     await p.click('#dclose');
 
+    // app lock opens by itself on the last digit
+    await p.click('#menuBtn'); await p.click('#dataBtn');
+    await p.fill('#pinNew', '2468'); await p.click('[data-pin="set"]'); await p.waitForSelector('[data-pin="now"]');
+    await p.click('[data-pin="now"]'); await p.waitForSelector('#lock:not([hidden])');
+    await p.type('#pin', '1111', { delay: 40 }); await p.waitForTimeout(300);
+    ok('wrong PIN is refused without pressing anything', /does not match/.test(await p.textContent('#pinerr')) && await p.isVisible('#lock'));
+    await p.type('#pin', '2468', { delay: 40 }); await p.waitForSelector('#lock', { state: 'hidden', timeout: 5000 });
+    ok('right PIN opens on the last digit', true);
+    await p.click('#menuBtn'); await p.click('#dataBtn'); await p.click('[data-pin="off"]'); await p.click('#dclose');
+
     // the menu holds Appearance, Data and Sign out
     await p.click('#menuBtn');
     ok('menu lists appearance, data and sign out', (await p.locator('#menu button:visible').allTextContents()).join('|') === 'Appearance|Data and security|Sign out');
