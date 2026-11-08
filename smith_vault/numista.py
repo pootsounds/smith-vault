@@ -174,6 +174,24 @@ def download(url, tid):
     return name
 
 
+def _size_of(fn):
+    try:
+        with open(os.path.join(db.media_dir(), fn), "rb") as f:
+            return media.dimensions(f.read(65536))
+    except OSError:
+        return None
+
+
+def backfill_sizes():
+    """Pictures saved before sizes were kept get theirs (used to tell bars from rounds)."""
+    for i in db.all_items():
+        n = i.get("nimg")
+        if n and not n.get("w"):
+            wh = _size_of(n.get("file", ""))
+            if wh:
+                db.update_item(i["id"], lambda it, wh=wh: it["nimg"].update(w=wh[0], h=wh[1]))
+
+
 def bullion_guess(tid):
     """Metal, fine ounces and purity read from a Numista type, to prefill the form.
     Only what can be read with confidence is returned."""
@@ -217,8 +235,10 @@ def attach(item_id, tid, force=False):
     nimg = None
     if fn:
         from . import sanitize
+        wh = _size_of(fn) or (None, None)
         nimg = sanitize.clean_nimg({"file": fn, "credit": info["credit"], "credit_url": info["credit_url"],
-                                    "lic_name": info["lic_name"], "lic_url": info["lic_url"], "ts": time.time()})
+                                    "lic_name": info["lic_name"], "lic_url": info["lic_url"], "ts": time.time(),
+                                    "w": wh[0], "h": wh[1]})
 
     price = None
     cur = next((i for i in db.all_items() if i["id"] == item_id), None)

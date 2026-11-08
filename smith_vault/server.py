@@ -465,6 +465,10 @@ def _background(stop):
 
 def make_server(host="127.0.0.1", port=0):
     db.init()
+    try:
+        numista.backfill_sizes()
+    except Exception as e:
+        print("picture sizes:", e, file=sys.stderr)
     return ThreadingHTTPServer((host, port), Handler)
 
 

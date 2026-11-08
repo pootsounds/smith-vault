@@ -443,6 +443,18 @@ class NumistaApi(Base):
         db.set_setting("numista_prices_ts", 0)
         self.assertTrue(numista.prices_due())
 
+    def test_picture_sizes_are_read_from_the_file_header(self):
+        import struct
+        png = b"\x89PNG\r\n\x1a\n" + struct.pack(">I", 13) + b"IHDR" + struct.pack(">II", 300, 120) + b"\x08\x02\x00\x00\x00"
+        self.assertEqual(media.dimensions(png), (300, 120))
+        sof = b"\xff\xc0" + struct.pack(">HBHHB", 17, 8, 200, 400, 3) + b"\x00" * 9
+        jpg = b"\xff\xd8\xff\xe0" + struct.pack(">H", 16) + b"JFIF\x00" + b"\x00" * 9 + sof
+        self.assertEqual(media.dimensions(jpg), (400, 200))
+        self.assertIsNone(media.dimensions(b"not a picture"))
+        ok = sanitize.clean_nimg({"file": "numista-5-obv.jpg", "w": 400, "h": 200})
+        self.assertEqual((ok["w"], ok["h"]), (400, 200))
+        self.assertNotIn("w", sanitize.clean_nimg({"file": "numista-5-obv.jpg", "w": -1, "h": "x"}))
+
     def test_unknown_numista_number_says_so(self):
         self.e.req("PUT", "/api/settings", {"numista_key": "NKEY"})
         s, g, *_ = self.e.req("GET", "/api/numista/type?id=404")

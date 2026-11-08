@@ -42,7 +42,7 @@ tests/                   unittest suite + e2e.js (real browser against the real 
 ```
 
 Data flow: the browser keeps `items` in memory; `save()` sends only the changes to `POST /api/sync`; other devices pick them up
-through `GET /api/rev` polling. `nimg` on an item (Numista picture, credit, license) is owned by the server.
+through `GET /api/rev` polling. `nimg` on an item (Numista picture, credit, license, and picture width/height `w`/`h`) is owned by the server. A card picture is bar-shaped when the Numista picture is at least 1.25 times wider than tall; the drawn placeholder uses the name (bar, ingot, brick).
 
 ## Before every push
 

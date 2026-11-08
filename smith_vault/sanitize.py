@@ -41,7 +41,13 @@ def clean_nimg(n):
         return None
     return {"file": n["file"], "credit": txt(n.get("credit")), "credit_url": https_url(n.get("credit_url")),
             "lic_name": txt(n.get("lic_name"), 120), "lic_url": https_url(n.get("lic_url")),
-            "ts": num(n.get("ts"))}
+            "ts": num(n.get("ts")), **_size(n)}
+
+
+def _size(n):
+    w, h = n.get("w"), n.get("h")
+    ok = all(isinstance(v, int) and not isinstance(v, bool) and 0 < v < 30000 for v in (w, h))
+    return {"w": w, "h": h} if ok else {}
 
 
 def clean_nprice(n):
