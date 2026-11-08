@@ -111,6 +111,8 @@ function render(){
   renderSpotStatus();
   $('spot').innerHTML=Object.keys(spot).map(m=>`<label><span><i class="dot" style="background:${META[m][1]}"></i>${META[m][0]} per oz</span><input type="text" inputmode="decimal" value="${fmtSpot(spot[m])}" data-m="${m}" aria-label="${META[m][0]} spot price per ounce, in dollars"></label>`).join('');
   const H=held(),tot=H.reduce((a,i)=>a+val(i),0),cost=H.reduce((a,i)=>a+(+i.cost||0),0),g=tot-cost,SD=items.filter(i=>i.sold),real=SD.reduce((a,i)=>a+(i.sold.price-(+i.cost||0)),0);
+  const gs=spot.gold>0&&spot.silver>0?spot.gold/spot.silver:0,gb=$('gsr');gb.hidden=!gs;
+  if(gs){const pc=Math.max(0,Math.min(100,gs)),t=gs.toFixed(1);gb.innerHTML=`<div class="gh"><span class="gt">Gold to silver ratio <small>(ounces of silver that buy one ounce of gold)</small></span><span class="gv">${t} : 1</span></div><div class="gtrack" role="img" aria-label="Gold to silver ratio is ${t} to 1 on a scale of 0 to 100"><i class="gmark" style="left:${pc}%"></i></div><div class="gtick"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>`}
   $('total').textContent=usd(tot);
   $('sub').innerHTML=`<div><small>Total paid</small><b>${usd(cost)}</b></div><div><small>Gain or loss</small><b class="${g>=0?'up':'down'}">${g>=0?'+':'−'}${usd(Math.abs(g))}</b></div><div><small>Items</small><b>${H.reduce((a,i)=>a+(i.qty||1),0)}</b></div>`+(SD.length?`<div><small>Realized from sales</small><b class="${real>=0?'up':'down'}">${real>=0?'+':'−'}${usd(Math.abs(real))}</b></div>`:'');
   const by={};H.forEach(i=>by[bucket(i)]=(by[bucket(i)]||0)+val(i));

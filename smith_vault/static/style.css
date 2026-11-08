@@ -215,3 +215,12 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 
 .brand.long .bn{font-size:28px}
 @media (max-width:480px){.brand.long .bn{font-size:24px}.brand .bn{overflow-wrap:anywhere}}
+
+/* gold to silver ratio */
+.gsr{margin:14px 2px 0;padding:10px 14px 12px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+.gsr .gh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+.gsr .gt{font-size:12px;color:var(--mute)}
+.gsr .gv{font:600 17px var(--sans);font-variant-numeric:tabular-nums}
+.gsr .gtrack{position:relative;height:10px;border-radius:5px;margin:10px 0 4px;background:linear-gradient(90deg,var(--silver),var(--gold))}
+.gsr .gmark{position:absolute;top:-4px;width:4px;height:18px;margin-left:-2px;border-radius:2px;background:var(--text);box-shadow:0 0 0 2px var(--panel)}
+.gsr .gtick{display:flex;justify-content:space-between;font-size:11px;color:var(--mute);font-variant-numeric:tabular-nums}
