@@ -347,7 +347,7 @@ document.addEventListener('click',e=>{
   if(t.id==='spRefresh')spRefreshNow();
   if(t.id==='nsearch')nSearch();
   if(t.id==='nunlink'){formNid=0;formNtitle='';drawNumistaForm()}
-  const np=t.closest('[data-npick]');if(np){formNid=+np.dataset.npick;formNtitle=np.dataset.ntitle||'';if(!$('name').value.trim()&&formNtitle)$('name').value=formNtitle;$('nres').innerHTML='';drawNumistaForm();$('nyear').focus();if($('kind').value==='bullion')guessBullion(formNid)}
+  const np=t.closest('[data-npick]');if(np){formNid=+np.dataset.npick;formNtitle=np.dataset.ntitle||'';if(!$('name').value.trim()&&formNtitle)$('name').value=formNtitle;$('nres').innerHTML='';drawNumistaForm();$('nyear').focus();if($('kind').value==='bullion')guessBullion(formNid);else if($('kind').value==='coin')guessCoin(formNid,formNtitle)}
   if(t.id==='reloadBtn')reloadApp();
   if(t.id==='bootretry')boot();
   if(t.id==='lookBtn'){closeMenu();$('ldlg').showModal()}
@@ -388,6 +388,24 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='rtype'&&!$('rgo').disabled)doRemove();if(e.key==='Enter'&&e.target.id==='nq'){e.preventDefault();nSearch()}});
 let formNid=0,formNtitle='';
+const COINRULES=[[/morgan/,'Morgan dollar'],[/peace/,'Peace dollar'],[/trade dollar/,'Trade dollar'],[/eisenhower/,'Eisenhower dollar (1971-76, 40% silver)'],
+ [/barber/,{dime:'Barber dime',quarter:'Barber quarter',half:'Barber half dollar'}],[/mercury|winged liberty/,'Mercury dime'],[/roosevelt/,'Roosevelt dime (1946-64)'],
+ [/standing liberty/,'Standing Liberty quarter'],[/washington/,'Washington quarter (1932-64)'],[/walking liberty/,'Walking Liberty half'],[/franklin/,'Franklin half dollar'],
+ [/kennedy/,'KENNEDY'],[/liberty head|v nickel|"v"/,'Liberty Head V nickel'],[/jefferson/,'Jefferson war nickel (1942-45, 35% silver)']];
+async function guessCoin(nid,title){
+  try{const g=await api('GET','/api/numista/type?id='+nid);if(nid!==formNid||$('kind').value!=='coin')return;
+    const t=((title||'')+' '+(g.title||'')+' '+(g.face||'')).toLowerCase(),silver=/silver/.test(g.comp||'');
+    const den=/dime|10 cents/.test(t)?'dime':/quarter|25 cents/.test(t)?'quarter':/half dollar|50 cents/.test(t)?'half':'';
+    let pick='';
+    for(const [re,c] of COINRULES)if(re.test(t)){pick=typeof c==='object'?(c[den]||''):c;if(pick==='KENNEDY'){const y=g.min_year||0;pick=y===1964?'Kennedy half dollar (1964)':y>=1965&&y<=1970?'Kennedy half dollar (1965-70, 40% silver)':''}if(pick)break}
+    const row=COINS.find(c=>c[0]===pick);if(row&&row[1]>0&&g.comp&&!silver&&!/silver/.test(t))pick='Other (no silver)';
+    if(pick&&CTYPES.includes(pick)){$('ctype').value=pick}
+    else if(silver&&g.oz&&g.purity){$('ctype').value='Other silver coin';$('aswx').value=+(g.oz*g.purity).toFixed(5)}
+    else if(!pick)return;
+    if(g.min_year&&g.min_year===g.max_year&&!$('year').value)$('year').value=g.min_year;
+    fill();
+    $('nlinked').innerHTML+=' <span class="note">Coin type'+(g.min_year&&g.min_year===g.max_year?' and year':'')+' filled in from Numista. Check them.</span>'}catch(e){}
+}
 async function guessBullion(nid){
   try{const g=await api('GET','/api/numista/type?id='+nid);if(nid!==formNid||$('kind').value!=='bullion')return;
     if(g.metal)$('metal').value=g.metal;if(g.purity)$('purity').value=g.purity;if(g.oz)$('oz').value=g.oz;

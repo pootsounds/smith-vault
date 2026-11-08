@@ -173,6 +173,12 @@ def bullion_guess(tid):
         v = float(mt.group(1)) / (100 if "%" in mt.group(0) else 10 ** len(mt.group(1)))
         if 0.3 <= v <= 1:
             out["purity"] = round(v, 4)
+    out["comp"] = comp[:80]
+    for k in ("min_year", "max_year"):
+        if isinstance(t.get(k), int) and not isinstance(t.get(k), bool):
+            out[k] = t[k]
+    v = t.get("value")
+    out["face"] = str(v.get("text") if isinstance(v, dict) else "")[:40]
     w = t.get("weight")
     if isinstance(w, (int, float)) and not isinstance(w, bool) and 0 < w < 40000:
         out["weight_g"] = w

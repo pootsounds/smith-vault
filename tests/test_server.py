@@ -402,6 +402,13 @@ class NumistaApi(Base):
         self.assertEqual(next(x for x in st["items"] if x["id"] == COIN["id"])["nprice"]["unc"], 123.46)
         self.assertNotIn("NKEY", json.dumps(st))
 
+    def test_type_endpoint_takes_the_number_from_the_url(self):
+        self.e.req("PUT", "/api/settings", {"numista_key": "NKEY"})
+        s, g, *_ = self.e.req("GET", "/api/numista/type?id=5")
+        self.assertEqual(s, 200)
+        self.assertIn("title", g)
+        self.assertEqual(self.e.req("GET", "/api/numista/type?id=abc")[0], 400)
+
     def test_bullion_guess_reads_metal_purity_and_ounces(self):
         old = numista.get_type
         try:

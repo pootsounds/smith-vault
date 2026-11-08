@@ -223,7 +223,8 @@ def api_n_search(h, q, body):
 
 
 def api_n_type(h, q, body):
-    return numista.bullion_guess(_int(q.get("id", [""])[0], 1))
+    raw = q.get("id", [""])[0]
+    return numista.bullion_guess(_int(int(raw) if raw.isdigit() and len(raw) < 12 else None, 1))
 
 
 def api_n_attach(h, q, body):
