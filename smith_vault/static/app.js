@@ -288,12 +288,15 @@ function doRemove(){
 function addLike(id){
   const i=items.find(x=>x.id==id);if(!i)return;
   newForm();$('kind').value=i.kind;toggle();
-  $('name').value=i.name;
-  if(i.kind==='bullion'){$('metal').value=i.metal;$('purity').value=i.purity;$('oz').value=i.oz;$('qty').value=1}
-  else if(i.kind==='coin'){$('ctype').value=i.ctype;$('cqty').value=1;$('follow').checked=true}
-  if(i.nid){formNid=i.nid;formNtitle='';drawNumistaForm();$('nlook').open=true}
+  $('name').value=i.name||'';$('cost').value=i.cost||0;
+  if(i.kind==='bullion'){$('metal').value=i.metal;$('purity').value=i.purity;$('oz').value=i.oz;$('qty').value=i.qty||1;$('sbuy').value=i.sbuy||''}
+  else if(i.kind==='coin'){$('ctype').value=i.ctype;$('aswx').value=i.ctype==='Other silver coin'?(i.asw||''):'';$('cqty').value=i.qty||1;$('year').value=i.year||'';$('mint').value=i.mint||'';$('grade').value=i.grade||'';$('value').value=i.value||0;$('follow').checked=!!i.follow}
+  else{$('series').value=i.series||'';$('grade').value=i.grade||'';$('value').value=i.value||0}
+  $('pdate').value=i.date||'';$('dealer').value=i.dealer||'';$('cert').value=i.cert||'';$('loc').value=i.loc||'';$('fnotes').value=i.notes||'';
+  $('more').open=!!(i.date||i.dealer||i.cert||i.loc||i.notes||i.sbuy);
+  if(i.nid){formNid=i.nid;formNtitle=i.name||'';drawNumistaForm();$('nyear').value=i.nyear||'';$('nlook').open=true}
   fill();$('dtitle').textContent='Add another';$('dlg').showModal();
-  const first=i.kind==='bullion'?$('cost'):i.kind==='coin'?$('year'):$('series');first.focus();
+  const first=i.kind==='bullion'?($('nyear').closest('details').open?$('nyear'):$('cost')):i.kind==='coin'?$('year'):$('series');first.focus();
 }
 document.addEventListener('click',e=>{
   const t=e.target;
