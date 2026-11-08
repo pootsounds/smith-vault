@@ -192,7 +192,8 @@ function groupCard(g){
   return `<article class="card" data-id="${rep.id}" style="--c:${META[b][1]}"><div class="art" style="--img:url('${gph(g)}')"></div><h3><button type="button" class="open" data-group="${rep.id}">${esc(groupName(rep))}</button></h3><p>${l1}</p>${l2?`<p>${l2}</p>`:''}<div class="row"><b>${usd2(v)}</b></div><div class="foot"><span class="gain ${d>=0?'g':'l'}" aria-label="${d>=0?'Gain':'Loss'} since purchase">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div></article>`;
 }
 function entryRows(grp){
-  const sorted=[...grp].sort((a,b)=>a.kind==='bullion'?b.oz-a.oz:sdesc(a).localeCompare(sdesc(b),undefined,{numeric:true}));
+  const yr=x=>{const m=String(x.nyear||x.year||x.series||'').match(/\b(1[6-9]\d\d|20\d\d)\b/);return m?+m[1]:9999};
+  const sorted=[...grp].sort((a,b)=>yr(a)-yr(b)||String(a.date||'').localeCompare(String(b.date||''))||(a.added||0)-(b.added||0));
   return sorted.map(x=>{
     const q=x.qty||1,xv=val(x),xd=xv-(+x.cost||0);
     const lab=x.kind==='bullion'?`${(x.nyear||x.year)?(x.nyear||x.year)+', ':''}${x.oz} oz, ${(x.purity*100).toFixed(1).replace(/\.0$/,'')}%`:([sdesc(x),x.grade].filter(Boolean).map(esc).join(' · ')||'No date or grade');
