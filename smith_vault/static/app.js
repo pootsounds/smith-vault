@@ -195,8 +195,8 @@ function entryRows(grp){
   const sorted=[...grp].sort((a,b)=>a.kind==='bullion'?b.oz-a.oz:sdesc(a).localeCompare(sdesc(b),undefined,{numeric:true}));
   return sorted.map(x=>{
     const q=x.qty||1,xv=val(x),xd=xv-(+x.cost||0);
-    const lab=x.kind==='bullion'?`${x.oz} oz, ${(x.purity*100).toFixed(1).replace(/\.0$/,'')}%`:([sdesc(x),x.grade].filter(Boolean).map(esc).join(' · ')||'No date or grade');
-    return `<button type="button" class="lrow" data-entry="${x.id}"><span><b>${lab}</b><small>Quantity ${q} · Paid ${usd2((+x.cost||0)/q)} each · Worth ${usd2(xv/q)} each${x.date?' · Bought '+fmtYmd(x.date):(x.added?' · Added '+fmtDate(x.added):'')}</small></span><span class="lr">${usd2(xv)}${pill(xd)}</span></button>`;
+    const lab=x.kind==='bullion'?`${(x.nyear||x.year)?(x.nyear||x.year)+', ':''}${x.oz} oz, ${(x.purity*100).toFixed(1).replace(/\.0$/,'')}%`:([sdesc(x),x.grade].filter(Boolean).map(esc).join(' · ')||'No date or grade');
+    return `<button type="button" class="lrow" data-entry="${x.id}"><span><b>${lab}</b><small>Quantity ${q} · Paid ${usd2((+x.cost||0)/q)} each · Worth ${usd2(xv/q)} each${x.nid&&x.nprice?(x.nprice.unc!=null?' (Numista uncirculated)':' · No Numista price: '+esc(x.nprice.msg||'')):''}${x.date?' · Bought '+fmtYmd(x.date):(x.added?' · Added '+fmtDate(x.added):'')}</small></span><span class="lr">${usd2(xv)}${pill(xd)}</span></button>`;
   }).join('');
 }
 function detail(id,mode){
@@ -212,7 +212,7 @@ function detail(id,mode){
     const pcs=grp.reduce((a,x)=>a+(x.qty||1),0);
     if(i.kind==='bullion'){
       const pure=grp.reduce((a,x)=>a+x.oz*x.purity*(x.qty||1),0);
-      F.push(['Metal',META[i.metal][0]],['Pieces',pcs],['Entries',grp.length],['Pure metal',trim3(pure)+' oz'],['Spot price',usd2(spot[i.metal])+' per oz'],['Worth in total',usd2(v)],['Paid in total',usd2(paid)],['Paid per pure oz',pure>0?usd2(paid/pure):'None'],["Paid over today's spot",pure>0&&paid>0?prem(paid/pure,spot[i.metal]):'None'],['Gain or loss',gainTxt(d,paid)]);
+      F.push(['Metal',META[i.metal][0]],['Pieces',pcs],['Entries',grp.length],['Pure metal',trim3(pure)+' oz'],['Spot price',usd2(spot[i.metal])+' per oz'],['Numista priced',grp.some(x=>x.nid)?grp.filter(x=>ncp(x)!=null).length+' of '+grp.filter(x=>x.nid).length+' entries (the rest use spot)':'Not linked'],['Worth in total',usd2(v)],['Paid in total',usd2(paid)],['Paid per pure oz',pure>0?usd2(paid/pure):'None'],["Paid over today's spot",pure>0&&paid>0?prem(paid/pure,spot[i.metal]):'None'],['Gain or loss',gainTxt(d,paid)]);
     }else if(i.kind==='coin'){
       const silver=grp.reduce((a,x)=>a+(x.asw||0)*(x.qty||1),0);
       F.push(['Coin',esc(i.ctype)],['Pieces',pcs],['Entries',grp.length],['Years',esc(yearsText(yearsOf(grp))||'Not set')],['Grades',esc(gradesOf(grp).join(', ')||'Not set')],['Worth in total',usd2(v)],['Paid in total',usd2(paid)],['Average paid each',usd2(paid/pcs)],['Silver in total',silver?trim3(silver)+' oz':'None'],['Melt value in total',silver?usd2(silver*spot.silver):'None'],['Gain or loss',gainTxt(d,paid)]);
@@ -291,6 +291,7 @@ function addLike(id){
   $('name').value=i.name;
   if(i.kind==='bullion'){$('metal').value=i.metal;$('purity').value=i.purity;$('oz').value=i.oz;$('qty').value=1}
   else if(i.kind==='coin'){$('ctype').value=i.ctype;$('cqty').value=1;$('follow').checked=true}
+  if(i.nid){formNid=i.nid;formNtitle='';drawNumistaForm();$('nlook').open=true}
   fill();$('dtitle').textContent='Add another';$('dlg').showModal();
   const first=i.kind==='bullion'?$('cost'):i.kind==='coin'?$('year'):$('series');first.focus();
 }
@@ -340,7 +341,7 @@ document.addEventListener('click',e=>{
   if(t.id==='spRefresh')spRefreshNow();
   if(t.id==='nsearch')nSearch();
   if(t.id==='nunlink'){formNid=0;formNtitle='';drawNumistaForm()}
-  const np=t.closest('[data-npick]');if(np){formNid=+np.dataset.npick;formNtitle=np.dataset.ntitle||'';if(!$('name').value.trim()&&formNtitle)$('name').value=formNtitle;$('nres').innerHTML='';drawNumistaForm()}
+  const np=t.closest('[data-npick]');if(np){formNid=+np.dataset.npick;formNtitle=np.dataset.ntitle||'';if(!$('name').value.trim()&&formNtitle)$('name').value=formNtitle;$('nres').innerHTML='';drawNumistaForm();$('nyear').focus();if($('kind').value==='bullion')guessBullion(formNid)}
   if(t.id==='reloadBtn')reloadApp();
   if(t.id==='bootretry')boot();
   if(t.id==='lookBtn'){closeMenu();$('ldlg').showModal()}
@@ -381,6 +382,11 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='rtype'&&!$('rgo').disabled)doRemove();if(e.key==='Enter'&&e.target.id==='nq'){e.preventDefault();nSearch()}});
 let formNid=0,formNtitle='';
+async function guessBullion(nid){
+  try{const g=await api('GET','/api/numista/type?id='+nid);if(nid!==formNid||$('kind').value!=='bullion')return;
+    if(g.metal)$('metal').value=g.metal;if(g.purity)$('purity').value=g.purity;if(g.oz)$('oz').value=g.oz;
+    $('nlinked').innerHTML+=' <span class="note">Metal, purity and weight were filled in from Numista. Check them.</span>'}catch(e){}
+}
 function drawNumistaForm(){
   const n=settings.numista||{};$('nhint').textContent=n.configured?'':'Add your Numista key in Data and security to use this.';$('nsearch').disabled=!n.configured;
   $('nlinked').innerHTML=formNid?`Linked to Numista N#${formNid}${formNtitle?', '+esc(formNtitle):''}. <button type="button" class="lnkbtn" id="nunlink">Unlink</button>`:'';

@@ -402,6 +402,17 @@ class NumistaApi(Base):
         self.assertEqual(next(x for x in st["items"] if x["id"] == COIN["id"])["nprice"]["unc"], 123.46)
         self.assertNotIn("NKEY", json.dumps(st))
 
+    def test_bullion_guess_reads_metal_purity_and_ounces(self):
+        old = numista.get_type
+        try:
+            numista.get_type = lambda tid: {"title": "Eagle", "composition": {"text": "Silver (.999)"}, "weight": 31.103}
+            g = numista.bullion_guess(7)
+            self.assertEqual((g["metal"], g["purity"], g["oz"]), ("silver", 0.999, 1.0))
+            numista.get_type = lambda tid: {"composition": {"text": "Alloy"}, "weight": "x"}
+            self.assertNotIn("metal", numista.bullion_guess(7))
+        finally:
+            numista.get_type = old
+
     def test_images_policy_off_downloads_nothing(self):
         self.e.req("PUT", "/api/settings", {"numista_key": "NKEY", "images_policy": "off"})
         self.e.req("POST", "/api/sync", {"upsert": [COIN]})

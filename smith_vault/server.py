@@ -222,6 +222,10 @@ def api_n_search(h, q, body):
     return numista.search(q.get("q", [""])[0], q.get("category", ["coin"])[0])
 
 
+def api_n_type(h, q, body):
+    return numista.bullion_guess(_int(q.get("id", [""])[0], 1))
+
+
 def api_n_attach(h, q, body):
     d = json.loads(body)
     return numista.attach(_int(d.get("id"), 1, 2 ** 53), _int(d.get("nid"), 1))
@@ -274,7 +278,7 @@ ROUTES = {
     ("POST", "/api/sync"): (api_sync, MAX_SYNC), ("POST", "/api/media"): (api_media, media.MAX_BYTES),
     ("GET", "/api/export"): (api_export, 0), ("POST", "/api/restore"): (api_restore, MAX_RESTORE),
     ("PUT", "/api/settings"): (api_settings_put, 20_000),
-    ("GET", "/api/numista/search"): (api_n_search, 0), ("POST", "/api/numista/attach"): (api_n_attach, 20_000),
+    ("GET", "/api/numista/search"): (api_n_search, 0), ("GET", "/api/numista/type"): (api_n_type, 0), ("POST", "/api/numista/attach"): (api_n_attach, 20_000),
     ("POST", "/api/numista/recheck"): (api_n_recheck, 0),
     ("GET", "/api/spot"): (api_spot, 0), ("POST", "/api/spot/refresh"): (api_spot_refresh, 0),
     ("PUT", "/api/spot/manual"): (api_spot_manual, 20_000), ("GET", "/api/spot/providers"): (api_spot_providers, 0),

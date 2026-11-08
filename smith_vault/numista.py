@@ -158,6 +158,28 @@ def download(url, tid):
     return name
 
 
+def bullion_guess(tid):
+    """Metal, fine ounces and purity read from a Numista type, to prefill the form.
+    Only what can be read with confidence is returned."""
+    t = get_type(tid)
+    comp = ((t.get("composition") or {}).get("text") or "").lower()
+    out = {"title": t.get("title")}
+    for m in ("gold", "silver", "platinum", "palladium"):
+        if m in comp:
+            out["metal"] = m
+            break
+    mt = re.search(r"\.(\d{3,4})\b", comp) or re.search(r"\b(\d{2,3}(?:\.\d+)?)\s*%", comp)
+    if mt:
+        v = float(mt.group(1)) / (100 if "%" in mt.group(0) else 10 ** len(mt.group(1)))
+        if 0.3 <= v <= 1:
+            out["purity"] = round(v, 4)
+    w = t.get("weight")
+    if isinstance(w, (int, float)) and not isinstance(w, bool) and 0 < w < 40000:
+        out["weight_g"] = w
+        out["oz"] = round(w / 31.1035, 3)
+    return out
+
+
 def attach(item_id, tid, force=False):
     """Record the Numista link on an item and save its obverse picture with credit and
     license. Returns the updated item."""
