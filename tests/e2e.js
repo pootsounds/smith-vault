@@ -167,6 +167,19 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.waitForTimeout(200);
     ok('closing Data and security removes its password boxes', (await p.locator('input[type=password]').count()) === 0);
 
+    // the logo takes the owner's last name
+    ok('logo starts as Smith', (await p.textContent('.bar .bn')) === 'Smith Vault');
+    await p.click('#menuBtn'); await p.click('#dataBtn');
+    await p.fill('#ownName', 'Vanderbilt-Smythe'); await p.click('[data-ownsave]'); await p.waitForFunction(() => /Saved/.test(document.getElementById('ownmsg').textContent));
+    await p.click('#dclose');
+    ok('logo shows the new name', (await p.textContent('.bar .bn')) === 'Vanderbilt-Smythe Vault' && /Vanderbilt-Smythe Vault & Co\. Ledger/.test(await p.title()));
+    await p.reload(); await p.waitForSelector('#boot', { state: 'hidden' });
+    ok('new name survives a reload', (await p.textContent('.bar .bn')) === 'Vanderbilt-Smythe Vault');
+    await p.click('#menuBtn'); await p.click('#dataBtn'); await p.fill('#ownName', '<b>'); await p.click('[data-ownsave]');
+    await p.waitForFunction(() => /Use letters/.test(document.getElementById('ownmsg').textContent));
+    ok('a bad name is refused and the logo is unchanged', (await p.textContent('.bar .bn')) === 'Vanderbilt-Smythe Vault');
+    await p.click('#dclose');
+
     // the menu holds Appearance, Data and Sign out
     await p.click('#menuBtn');
     ok('menu lists appearance, data and sign out', (await p.locator('#menu button:visible').allTextContents()).join('|') === 'Appearance|Data and security|Sign out');
@@ -196,7 +209,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.waitForTimeout(500);
     ok('service worker registered', await p.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())));
     const mf = await (await ctx.request.get(base + '/manifest.webmanifest')).json();
-    ok('manifest has name and icons', mf.short_name === 'Smith Vault' && mf.icons.length === 3);
+    ok('manifest has name and icons', mf.short_name === 'Vanderbilt-Smythe Vault' && mf.icons.length === 3);
     for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) ok('icon ' + f, (await ctx.request.get(base + '/' + f)).ok());
     const sw = await (await ctx.request.get(base + '/sw.js')).text();
     ok('service worker carries the version', /^const VERSION = "0\.1\.0/.test(sw), sw.slice(0, 60));
@@ -207,7 +220,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
 
     // phone layout screenshot
     const m = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-    const mp = await open(m); await mp.waitForTimeout(400);
+    const mp = await open(m); ok('phone sign-in page and app both use the new name', (await mp.textContent('.bar .bn')) === 'Vanderbilt-Smythe Vault'); await mp.waitForTimeout(400);
     await mp.click('#menuBtn'); await mp.screenshot({ path: path.join(os.tmpdir(), 'sv-mobile.png'), fullPage: false });
     ok('no horizontal scroll on a phone', await mp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
     const csp = errors.filter(e => /Content Security Policy|Refused to/.test(e));

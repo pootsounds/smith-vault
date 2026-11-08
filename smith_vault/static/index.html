@@ -71,7 +71,8 @@
 <dialog id="ddlg" class="wide">
   <div class="dh"><h2>Data and security</h2><button id="dclose" type="button">Done</button></div>
   <div class="dbody">
-  <section class="sec"><h3 class="lh">Spot price source</h3><p class="ld">Where live metal prices come from. Pick one and paste its key once. The key stays on your server and is never shown again. The budget keeps Smith Vault under your plan's monthly limit.</p><div id="spui"></div></section>
+  <section class="sec"><h3 class="lh">Your name</h3><p class="ld">Shown in the logo and on the lock screen, as your last name followed by “Vault &amp; Co. Ledger”. Leave it empty to use Smith.</p><label>Last name<input id="ownName" maxlength="20" autocomplete="off"></label><div class="picbtns" style="margin-top:10px"><button type="button" class="pbtn gold" data-ownsave="1">Save name</button></div><p class="ld" id="ownmsg" role="status" style="margin-top:8px"></p></section>
+  <section class="sec"><h3 class="lh">Spot price source</h3><p class="ld">Where live metal prices come from. Pick one and paste its key once. The key stays on your server and is never shown again. The budget keeps the app under your plan's monthly limit.</p><div id="spui"></div></section>
   <section class="sec"><h3 class="lh">Numista</h3><p class="ld">Looks up coin details and pictures. Pictures keep their credit and license on the card.</p><div id="numui"></div></section>
   <section class="sec"><h3 class="lh">Export</h3><p class="ld">The spreadsheet lists everything you hold and have sold, for your records or an insurer. The full backup also keeps your settings, grade prices, and pictures.</p>
     <div class="picbtns"><button type="button" class="pbtn" data-export="csv">Spreadsheet (CSV)</button><button type="button" class="pbtn" data-export="json">Full backup (JSON)</button></div><p class="ld" id="xmsg" role="status" style="margin-top:8px"></p></section>
@@ -150,6 +151,7 @@
   </form>
 </dialog>
 
+<script src="/brand.js" defer></script>
 <script src="/app.js" defer></script>
 </body>
 </html>

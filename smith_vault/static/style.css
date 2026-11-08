@@ -212,3 +212,6 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 .bar #menu button:hover,.bar #menu button:focus-visible{background:var(--line);outline:none}
 
 #pin{-webkit-text-security:disc}
+
+.brand.long .bn{font-size:28px}
+@media (max-width:480px){.brand.long .bn{font-size:24px}.brand .bn{overflow-wrap:anywhere}}

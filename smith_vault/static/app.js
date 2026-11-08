@@ -58,7 +58,7 @@ function save(){
 }
 function setSpot(s){spotInfo=s;spot=Object.assign({},s.prices);spotTs=s.as_of}
 function applyState(s){
-  rev=s.rev;ver=s.version;items=s.items;gp=s.gp||{};typeImg=s.typeImg||{};setSpot(s.spot);settings=s.settings;canUpdate=!!s.update.enabled;authInfo=s.auth||{mode:'none',username:''};
+  applyBrand(s.settings.owner_name);rev=s.rev;ver=s.version;items=s.items;gp=s.gp||{};typeImg=s.typeImg||{};setSpot(s.spot);settings=s.settings;canUpdate=!!s.update.enabled;authInfo=s.auth||{mode:'none',username:''};
   snap=snapOf();gpSnap=JSON.stringify(gp);tiSnap=JSON.stringify(typeImg);
   items.forEach(i=>{if(i.kind==='coin'&&!i.year){const r=ymOf(i.series);if(r){i.year=r[0];i.mint=r[1]}}});
   if(dirty())save();
@@ -329,7 +329,8 @@ document.addEventListener('click',e=>{
   const pol=t.closest('[data-pol]');if(pol)setPolicy(pol.dataset.pol);
   if(t.closest('[data-nrecheck]'))nRecheck();
   if(t.closest('[data-updcheck]'))updCheck();
-  if(t.closest('[data-updapply]')&&confirm('Update Smith Vault now? The database is backed up first and the app restarts for a few seconds.'))updApply();
+  if(t.closest('[data-updapply]')&&confirm('Update now? The database is backed up first and the app restarts for a few seconds.'))updApply();
+  if(t.closest('[data-ownsave]'))saveName();
   if(t.closest('[data-auset]'))authSet();
   if(t.closest('[data-auoff]'))authOff();
   if(t.closest('[data-aulogout]'))authOut();
@@ -546,7 +547,7 @@ async function drawSpot(){
   if(cur.id!=='manual'){
     const b=cur.budget;
     f+=`<div class="spform">`+(!cur.needs_key?'':cur.key_from_env?`<p class="ld">The key is set in the server's .env file.</p>`:`<label>${cur.id==='custom'?'Key (optional, used where the address or header has {key})':'API key'}<input id="spKey" type="password" autocomplete="off" placeholder="${cur.key_saved?'Saved. Paste a new key to replace it':'Paste your key'}"></label>`)
-      +`<label>Monthly call budget<input id="spCap" type="number" min="0" max="100000" value="${b.cap}"></label><p class="use">Used ${b.used} of ${b.cap} this month. Each refresh uses ${b.calls_per_refresh} call${b.calls_per_refresh>1?'s':''}. Set the budget to your plan's real limit so Smith Vault stops before you pay for extra.</p>`
+      +`<label>Monthly call budget<input id="spCap" type="number" min="0" max="100000" value="${b.cap}"></label><p class="use">Used ${b.used} of ${b.cap} this month. Each refresh uses ${b.calls_per_refresh} call${b.calls_per_refresh>1?'s':''}. Set the budget to your plan's real limit so the app stops before you pay for extra.</p>`
       +(cur.id==='custom'?customForm(spData.custom):'')+`</div>`;
   }
   f+=`<div class="picbtns" style="margin-top:12px"><button type="button" class="pbtn gold" data-spsave="1">${cur.selected?'Save changes':'Use '+esc(cur.name)}</button></div><p class="ld" id="spmsg" role="status" style="margin-top:8px"></p>`;
@@ -624,8 +625,14 @@ async function updApply(){
     drawUpd('Updated. Reload the page to use the new version.');
   }catch(e){drawUpd(e.message,true)}
 }
+async function saveName(){
+  const m=$('ownmsg');
+  try{settings=await api('PUT','/api/settings',{owner_name:$('ownName').value});applyBrand(settings.owner_name);$('ownName').value=settings.owner_name;m.className='ld okmsg';m.textContent='Saved. Your other devices will pick it up.'}
+  catch(e){m.className='ld errmsg';m.textContent=e.message}
+}
 function reloadApp(){const go=()=>location.reload();if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>r?r.update():0).then(go,go);else go()}
 function drawData(){
+  $('ownName').value=settings.owner_name||'';$('ownmsg').textContent='';
   drawSpot();drawNum();drawUpd();drawAuth();quietPM($('ddlg'));
   $('lockui').innerHTML=(pinHash
     ?`<p class="ld" style="color:var(--text)">App lock is on.</p><div class="picbtns"><button type="button" class="pbtn" data-pin="now">Lock now</button><button type="button" class="pbtn" data-pin="off">Turn off lock</button></div><label>Change PIN (4 to 8 digits)<input id="pinNew" type="password" inputmode="numeric" autocomplete="off"></label><div class="picbtns" style="margin-top:10px"><button type="button" class="pbtn" data-pin="set">Change PIN</button></div>`

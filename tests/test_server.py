@@ -134,6 +134,20 @@ class Api(Base):
         s, st, *_ = self.e.req("GET", "/api/state")
         self.assertEqual((st["items"][0]["qty"], st["items"][0]["nimg"]["file"]), (9, "numista-5-obv.jpg"))
 
+    def test_owner_name_in_logo_manifest_and_sign_in(self):
+        self.assertEqual(self.e.req("GET", "/api/state")[1]["settings"]["owner_name"], "Smith")
+        s, j, *_ = self.e.req("PUT", "/api/settings", {"owner_name": "  O'Brien-Jones "})
+        self.assertEqual((s, j["owner_name"]), (200, "O'Brien-Jones"))
+        r0 = self.e.req("GET", "/api/rev")[1]["rev"]
+        self.e.req("PUT", "/api/settings", {"owner_name": "Jones"})
+        self.assertGreater(self.e.req("GET", "/api/rev")[1]["rev"], r0)          # other devices notice
+        self.assertEqual(self.e.req("GET", "/manifest.webmanifest")[1]["name"], "Jones Vault & Co. Ledger")
+        self.assertEqual(self.e.req("GET", "/api/auth", auth=False)[1]["brand"], "Jones")
+        for bad in ("<script>", "Jones1", "x" * 21, "-Jones", "A&B"):
+            self.assertEqual(self.e.req("PUT", "/api/settings", {"owner_name": bad})[0], 400, bad)
+        self.assertEqual(self.e.req("GET", "/api/state")[1]["settings"]["owner_name"], "Jones")
+        self.assertEqual(self.e.req("PUT", "/api/settings", {"owner_name": ""})[1]["owner_name"], "Smith")
+
     def test_update_is_off_without_a_password(self):
         s, j, *_ = self.e.req("GET", "/api/update/check")
         self.assertEqual(s, 403)

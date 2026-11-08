@@ -11,6 +11,7 @@ let mode = '';
 async function start() {
   try {
     const a = await call('GET', '/api/auth');
+    if (a.brand && window.applyBrand) window.applyBrand(a.brand);
     if (a.mode === 'none' || a.signed_in) { location.replace('/'); return; }
     mode = a.mode;
   } catch (e) { $('intro').textContent = e.message; return; }

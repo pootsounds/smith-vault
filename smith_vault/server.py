@@ -3,7 +3,7 @@
 Serves the app, a small JSON API over SQLite, stored pictures, and optional login.
 Run:  python -m smith_vault
 """
-import base64, json, mimetypes, os, signal, sys, threading, time
+import base64, json, mimetypes, os, re, signal, sys, threading, time
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
@@ -23,7 +23,7 @@ class HttpError(Exception):
         self.status, self.msg = status, msg
 
 
-PUBLIC = {"/signin.html", "/signin.js", "/style.css", "/manifest.webmanifest", "/sw.js", "/icon-192.png",
+PUBLIC = {"/signin.html", "/signin.js", "/brand.js", "/style.css", "/manifest.webmanifest", "/sw.js", "/icon-192.png",
           "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png"}
 PUBLIC_API = {("GET", "/api/auth"), ("POST", "/api/login"), ("POST", "/api/setup")}
 _fails = {}
@@ -54,7 +54,8 @@ def session_token(h):
 
 
 def api_auth(h, q, body):
-    return {"mode": auth.mode(), "signed_in": h.signed_in(), "username": auth.username() if h.signed_in() else ""}
+    return {"mode": auth.mode(), "signed_in": h.signed_in(), "username": auth.username() if h.signed_in() else "",
+            "brand": owner_name()}
 
 
 def api_login(h, q, body):
@@ -103,8 +104,15 @@ def api_logout(h, q, body):
 
 
 # ------------------------------------------------------------------ api
+NAME_RE = re.compile(r"[^\W\d_](?:[^\W\d_]|[ '.\-]){0,19}")
+
+
+def owner_name():
+    return db.get_setting("owner_name", "") or "Smith"
+
+
 def settings_info():
-    return {"images_policy": numista.images_policy(), "numista": numista.status()}
+    return {"images_policy": numista.images_policy(), "numista": numista.status(), "owner_name": owner_name()}
 
 
 def api_state(h, q, body):
@@ -186,6 +194,16 @@ def api_settings_put(h, q, body):
             raise ValueError("Pictures must be all, licensed_only, or off.")
         db.set_setting("images_policy", d["images_policy"])
         with db.conn() as c:
+            db.bump(c)
+    if "owner_name" in d:
+        name = str(d["owner_name"]).strip()
+        if name and not NAME_RE.fullmatch(name):
+            raise ValueError("Use letters, spaces, hyphens or apostrophes, up to 20 characters, starting with a letter.")
+        with db.conn() as c:
+            if name:
+                c.execute("insert or replace into settings values ('owner_name',?)", (name,))
+            else:
+                c.execute("delete from settings where k='owner_name'")
             db.bump(c)
     if "numista_key" in d:
         numista.set_key(d["numista_key"])
@@ -396,6 +414,10 @@ class Handler(BaseHTTPRequestHandler):
             raise HttpError(404, "Not found")
         with open(os.path.join(STATIC, name), "rb") as f:
             data = f.read()
+        if name == "manifest.webmanifest":      # the installed app carries the owner's name too
+            m = json.loads(data)
+            m["name"], m["short_name"] = owner_name() + " Vault & Co. Ledger", owner_name() + " Vault"
+            data = json.dumps(m).encode()
         ctype = "application/manifest+json" if name.endswith(".webmanifest") else \
             (mimetypes.guess_type(name)[0] or "application/octet-stream")
         if ctype.startswith("text/") or ctype.endswith("javascript"):
