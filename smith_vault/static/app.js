@@ -4,6 +4,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 let priv=false;try{priv=localStorage.getItem('vault-priv')==='1'}catch(e){}
 const MASK='$••••';
 const usd=n=>priv?MASK:n.toLocaleString('en-US',{style:'currency',currency:'USD',maximumFractionDigits:0});
+const fmtSpot=n=>Number(n).toLocaleString('en-US',{style:'currency',currency:'USD'});
 const usd2=n=>priv?MASK:n.toLocaleString('en-US',{style:'currency',currency:'USD'});
 let spot={gold:4000,silver:48,platinum:1600,palladium:1400};
 let items=[];
@@ -106,7 +107,7 @@ const val=i=>i.kind==='bullion'?i.oz*i.purity*i.qty*spot[i.metal]:i.kind==='coin
 
 function render(){
   renderSpotStatus();
-  $('spot').innerHTML=Object.keys(spot).map(m=>`<label><span><i class="dot" style="background:${META[m][1]}"></i>${META[m][0]} per oz</span><input type="number" step="0.01" value="${spot[m]}" data-m="${m}" aria-label="${META[m][0]} spot price"></label>`).join('');
+  $('spot').innerHTML=Object.keys(spot).map(m=>`<label><span><i class="dot" style="background:${META[m][1]}"></i>${META[m][0]} per oz</span><input type="text" inputmode="decimal" value="${fmtSpot(spot[m])}" data-m="${m}" aria-label="${META[m][0]} spot price per ounce, in dollars"></label>`).join('');
   const H=held(),tot=H.reduce((a,i)=>a+val(i),0),cost=H.reduce((a,i)=>a+(+i.cost||0),0),g=tot-cost,SD=items.filter(i=>i.sold),real=SD.reduce((a,i)=>a+(i.sold.price-(+i.cost||0)),0);
   $('total').textContent=usd(tot);
   $('sub').innerHTML=`<div><small>Total paid</small><b>${usd(cost)}</b></div><div><small>Gain or loss</small><b class="${g>=0?'up':'down'}">${g>=0?'+':'−'}${usd(Math.abs(g))}</b></div><div><small>Items</small><b>${H.reduce((a,i)=>a+(i.qty||1),0)}</b></div>`+(SD.length?`<div><small>Realized from sales</small><b class="${real>=0?'up':'down'}">${real>=0?'+':'−'}${usd(Math.abs(real))}</b></div>`:'');
@@ -347,7 +348,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{
   if((e.target.id==='picType'||e.target.id==='picEntry')&&e.target.files[0]){setPicture(e.target.id==='picType'?'type':'entry',e.target.files[0]);e.target.value=''}
-  if(e.target.dataset.m){const m=e.target.dataset.m,v=+e.target.value;
+  if(e.target.dataset.m){const m=e.target.dataset.m,v=+String(e.target.value).replace(/[^0-9.]/g,'');
     if(v>0){spot[m]=v;render();api('PUT','/api/spot/manual',{[m]:v}).then(r=>{setSpot(r);spMsg='';render()}).catch(err=>{spMsg=err.message;render()})}else render()}
   if(e.target.id==='kind')toggle();
   if(['ctype','follow','grade'].includes(e.target.id))fill();
@@ -362,6 +363,9 @@ function fill(){if($('kind').value!=='coin')return;$('aswLab').hidden=$('ctype')
   if(on&&p!=null)$('value').value=p}
 const eb=(t,g)=>'https://www.ebay.com/sch/i.html?_nkw='+encodeURIComponent(t+' '+g)+'&LH_Sold=1&LH_Complete=1';
 function gdraw(){const t=$('gtype').value;$('gtable').innerHTML=GRADES.map(g=>`<label>${g} <a class="eb" href="${eb(t,g)}" target="_blank" rel="noopener">eBay sold</a><input type="number" step="0.01" min="0" data-g="${g}" value="${(gp[t]||{})[g]??''}"></label>`).join('')}
+/* Shows $4,000.00 normally and the plain number while you edit it. */
+document.addEventListener('focusin',e=>{const m=e.target.dataset&&e.target.dataset.m;if(m){e.target.value=spot[m];e.target.select()}});
+document.addEventListener('focusout',e=>{const m=e.target.dataset&&e.target.dataset.m;if(m&&spot[m])e.target.value=fmtSpot(spot[m])});
 document.addEventListener('input',e=>{
   if(e.target.id==='pin')autoPin();
   if(e.target.id==='grade')fill();

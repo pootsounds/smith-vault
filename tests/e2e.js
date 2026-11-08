@@ -78,12 +78,16 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('items survive a reload', (await p.locator('.card').count()) === 3);
     ok('total survives a reload', (await p.textContent('#total')) === total1);
 
+    ok('spot prices show as currency', (await p.inputValue('input[data-m="gold"]')) === '$4,000.00', await p.inputValue('input[data-m="gold"]'));
     // manual spot edit persists
     await p.fill('input[data-m="silver"]', '60'); await p.keyboard.press('Tab'); await p.waitForTimeout(500);
     const totalAfterSpot = await p.textContent('#total');
     ok('total follows spot', totalAfterSpot !== total1, totalAfterSpot);
     await p.reload(); await p.waitForSelector('#boot', { state: 'hidden' });
-    ok('typed spot persists', (await p.inputValue('input[data-m="silver"]')) === '60');
+    ok('typed spot persists', (await p.inputValue('input[data-m="silver"]')) === '$60.00');
+
+    await p.fill('input[data-m="gold"]', '$4,150.5'); await p.keyboard.press('Tab'); await p.waitForTimeout(400);
+    ok('typing with dollar sign and commas works', (await p.inputValue('input[data-m="gold"]')) === '$4,150.50');
 
     // second device sees changes
     const ctx2 = await browser.newContext();
