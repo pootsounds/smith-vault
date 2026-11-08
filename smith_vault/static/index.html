@@ -108,6 +108,11 @@
     <details id="nlook" class="nlook"><summary>Look up on Numista (optional)</summary>
       <p class="note" id="nhint" style="margin:6px 0"></p>
       <div class="nrow"><input id="nq" placeholder="Peace dollar, 1921" aria-label="Search Numista"><button type="button" class="pbtn" id="nsearch">Search</button></div>
+      <div class="two" style="margin-top:8px">
+        <label>Year <input id="nyr" inputmode="numeric" maxlength="4" placeholder="1923" autocomplete="off"></label>
+        <label>Condition (Numista scale) <select id="ngrade"><option value="unc">Uncirculated (UNC)</option><option value="au">About uncirculated (AU)</option><option value="xf">Extremely fine (XF)</option><option value="vf">Very fine (VF)</option><option value="f">Fine (F)</option><option value="vg">Very good (VG)</option><option value="g">Good (G)</option></select></label>
+      </div>
+      <label style="margin-top:8px">My own price instead of Numista's (optional) <input id="nman" type="number" step="0.01" min="0" placeholder="Leave empty to use Numista's price" autocomplete="off"></label>
       <div id="nres" class="nres"></div><p class="note" id="nlinked" style="margin:6px 0 0"></p>
     </details>
     <div class="two" id="metalRow">

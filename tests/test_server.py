@@ -2,7 +2,7 @@ import json, os, sys, unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.helpers import Env, JPG, tiny_png
-from smith_vault import httpc, media, numista, sanitize, spot
+from smith_vault import db, httpc, media, numista, sanitize, spot
 
 COIN = {"id": 1700000000001, "kind": "coin", "name": "Peace dollar", "ctype": "Peace dollar", "asw": .7734,
         "year": "1923", "mint": "S", "grade": "MS63", "value": 85, "follow": True, "qty": 2, "cost": 150,
@@ -415,6 +415,33 @@ class NumistaApi(Base):
         self.assertEqual(s, 200)
         self.assertIn("title", g)
         self.assertEqual(self.e.req("GET", "/api/numista/type?id=abc")[0], 400)
+
+    def test_condition_prices_own_price_and_daily_refresh(self):
+        self.e.req("PUT", "/api/settings", {"numista_key": "NKEY"})
+        a = dict(COIN, id=COIN["id"] + 20, nid=5, ngrade="f")
+        b = dict(COIN, id=COIN["id"] + 21, nid=5, nman=7.5)
+        self.e.req("POST", "/api/sync", {"upsert": [a, b]})
+        s, ia, *_ = self.e.req("POST", "/api/numista/attach", {"id": a["id"], "nid": 5})
+        self.assertEqual(ia["ngrade"], "f")                              # the chosen condition is kept
+        self.assertEqual(ia["nprice"]["prices"], {"f": 30.0, "unc": 123.46})
+        self.assertEqual(ia["nprice"]["issue"], 13)
+        self.urls.clear()
+        s, r, *_ = self.e.req("POST", "/api/numista/prices")
+        self.assertEqual(s, 200)
+        self.assertGreaterEqual(r["updated"], 1)
+        self.assertEqual(r["skipped"], 1)                                # the item with its own price
+        self.assertEqual([u for u in self.urls if u.endswith("/issues")], [])   # the known issue is reused
+        s, st, *_ = self.e.req("GET", "/api/state")
+        it_b = next(x for x in st["items"] if x["id"] == b["id"])
+        self.assertEqual(it_b["nman"], 7.5)
+        # the daily switch
+        self.assertEqual(self.e.req("PUT", "/api/settings", {"numista_prices_mode": "weekly"})[0], 400)
+        s, st2, *_ = self.e.req("PUT", "/api/settings", {"numista_prices_mode": "manual"})
+        self.assertEqual(st2["numista"]["prices_mode"], "manual")
+        self.assertFalse(numista.prices_due())
+        self.e.req("PUT", "/api/settings", {"numista_prices_mode": "auto"})
+        db.set_setting("numista_prices_ts", 0)
+        self.assertTrue(numista.prices_due())
 
     def test_unknown_numista_number_says_so(self):
         self.e.req("PUT", "/api/settings", {"numista_key": "NKEY"})

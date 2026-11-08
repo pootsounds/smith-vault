@@ -191,6 +191,10 @@ def api_restore(h, q, body):
 
 def api_settings_put(h, q, body):
     d = json.loads(body or b"{}")
+    if "numista_prices_mode" in d:
+        if d["numista_prices_mode"] not in numista.PRICE_MODES:
+            raise ValueError("Bad request.")
+        db.set_setting("numista_prices_mode", d["numista_prices_mode"])
     if "images_policy" in d:
         if d["images_policy"] not in ("all", "licensed_only", "off"):
             raise ValueError("Pictures must be all, licensed_only, or off.")
@@ -230,6 +234,10 @@ def api_n_type(h, q, body):
 def api_n_attach(h, q, body):
     d = json.loads(body)
     return numista.attach(_int(d.get("id"), 1, 2 ** 53), _int(d.get("nid"), 1))
+
+
+def api_n_prices(h, q, body):
+    return numista.refresh_prices()
 
 
 def api_n_recheck(h, q, body):
@@ -280,7 +288,7 @@ ROUTES = {
     ("GET", "/api/export"): (api_export, 0), ("POST", "/api/restore"): (api_restore, MAX_RESTORE),
     ("PUT", "/api/settings"): (api_settings_put, 20_000),
     ("GET", "/api/numista/search"): (api_n_search, 0), ("GET", "/api/numista/type"): (api_n_type, 0), ("POST", "/api/numista/attach"): (api_n_attach, 20_000),
-    ("POST", "/api/numista/recheck"): (api_n_recheck, 0),
+    ("POST", "/api/numista/recheck"): (api_n_recheck, 0), ("POST", "/api/numista/prices"): (api_n_prices, 0),
     ("GET", "/api/spot"): (api_spot, 0), ("POST", "/api/spot/refresh"): (api_spot_refresh, 0),
     ("PUT", "/api/spot/manual"): (api_spot_manual, 20_000), ("GET", "/api/spot/providers"): (api_spot_providers, 0),
     ("PUT", "/api/spot/provider"): (api_spot_provider, 50_000),
@@ -440,6 +448,12 @@ def _background(stop):
                 spot.refresh()
         except Exception as e:      # keep going; due() backs off after a failure
             print("spot refresh failed:", e, file=sys.stderr)
+        try:
+            if numista.prices_due():
+                numista.refresh_prices()
+        except Exception as e:
+            print("numista price refresh failed:", e, file=sys.stderr)
+            db.set_setting("numista_prices_ts", time.time())
         if time.time() - last_gc > 86400:
             last_gc = time.time()
             try:

@@ -111,36 +111,49 @@ def _num(v):
     return round(v, 2) if v >= 0 else None
 
 
-def unc_price(tid, year, mint=""):
-    """Numista's uncirculated price (USD) for the issue of this year (and mint, if given).
+GRADES = ("g", "vg", "f", "vf", "xf", "au", "unc")      # Numista's own condition scale
+PRICE_MODES = ("auto", "manual")
+DAY = 86400
+RESERVE = 60                                              # requests kept free for manual lookups
+
+
+def grade_prices(tid, year, mint="", issue=None):
+    """Numista's prices (USD) for every condition of the issue of this year (and mint, if given).
     Returns a dict to store on the item. Never raises for 'no price': the reason is kept so
-    the app can show it. Response shapes are from Numista's documentation, not a live check."""
+    the app can show it. Response shapes are from Numista's documentation. With a known
+    issue number only the price request is made."""
     now = time.time()
     m = re.search(r"\b(1[6-9]\d\d|20\d\d)\b", str(year or ""))
     year = m.group(1) if m else ""
     if not year:
-        return {"unc": None, "msg": "Add a year to the coin to get its Numista price.", "ts": now}
-    data = _get("/types/%d/issues" % tid, lang="en")
-    rows = data if isinstance(data, list) else (data.get("issues") if isinstance(data, dict) else None) or []
-    rows = [r for r in rows if isinstance(r, dict) and isinstance(r.get("id"), int)
-            and str(r.get("gregorian_year") or r.get("year") or "") == year]
-    if not rows:
-        return {"unc": None, "year": year, "msg": "Numista lists no %s issue of this coin." % year, "ts": now}
-    mint = str(mint or "").strip().upper()
-    pick = next((r for r in rows if mint and str(r.get("mint_letter") or "").upper() == mint), None)
+        return {"prices": {}, "unc": None, "msg": "Add a year to get its Numista price.", "ts": now}
     note = ""
-    if pick is None:
-        pick = rows[0]
-        if mint or len(rows) > 1:
-            note = "Used the first %s issue Numista lists; mint marks may differ." % year
-    data = _get("/types/%d/issues/%d/prices" % (tid, pick["id"]), currency="USD", lang="en")
+    if not issue:
+        data = _get("/types/%d/issues" % tid, lang="en")
+        rows = data if isinstance(data, list) else (data.get("issues") if isinstance(data, dict) else None) or []
+        rows = [r for r in rows if isinstance(r, dict) and isinstance(r.get("id"), int)
+                and str(r.get("gregorian_year") or r.get("year") or "") == year]
+        if not rows:
+            return {"prices": {}, "unc": None, "year": year, "msg": "Numista lists no %s issue of this coin." % year, "ts": now}
+        mint = str(mint or "").strip().upper()
+        pick = next((r for r in rows if mint and str(r.get("mint_letter") or "").upper() == mint), None)
+        if pick is None:
+            pick = rows[0]
+            if mint or len(rows) > 1:
+                note = "Used the first %s issue Numista lists; mint marks may differ." % year
+        issue = pick["id"]
+    data = _get("/types/%d/issues/%d/prices" % (tid, issue), currency="USD", lang="en")
     if not isinstance(data, dict) or str(data.get("currency") or "USD").upper() != "USD":
-        return {"unc": None, "year": year, "msg": "Numista gave no price in dollars.", "ts": now}
-    unc = next((_num(x.get("price")) for x in data.get("prices") or []
-                if isinstance(x, dict) and str(x.get("grade") or "").lower() == "unc"), None)
-    if unc is None:
-        return {"unc": None, "year": year, "msg": "Numista has no uncirculated price for %s." % year, "ts": now}
-    return {"unc": unc, "year": year, "msg": note, "ts": now}
+        return {"prices": {}, "unc": None, "year": year, "issue": issue, "msg": "Numista gave no price in dollars.", "ts": now}
+    prices = {}
+    for x in data.get("prices") or []:
+        g = str(x.get("grade") or "").lower() if isinstance(x, dict) else ""
+        v = _num(x.get("price")) if g in GRADES else None
+        if v is not None:
+            prices[g] = v
+    if not prices:
+        return {"prices": {}, "unc": None, "year": year, "issue": issue, "msg": "Numista has no prices for %s." % year, "ts": now}
+    return {"prices": prices, "unc": prices.get("unc"), "year": year, "issue": issue, "msg": note, "ts": now}
 
 
 def download(url, tid):
@@ -211,9 +224,9 @@ def attach(item_id, tid, force=False):
     cur = next((i for i in db.all_items() if i["id"] == item_id), None)
     if cur:
         try:
-            price = unc_price(tid, cur.get("year") or cur.get("nyear"), cur.get("mint") if cur.get("kind") == "coin" else "")
+            price = grade_prices(tid, cur.get("year") or cur.get("nyear"), cur.get("mint") if cur.get("kind") == "coin" else "")
         except NumistaError as e:
-            price = {"unc": None, "msg": str(e), "ts": time.time()}
+            price = {"prices": {}, "unc": None, "msg": str(e), "ts": time.time()}
 
     def apply(it):
         it["nid"] = tid
@@ -243,6 +256,48 @@ def recheck(limit=25):
     return {"checked": min(limit, len(todo)), "license_changed": changed}
 
 
+def prices_mode():
+    m = db.get_setting("numista_prices_mode", "auto")
+    return m if m in PRICE_MODES else "auto"
+
+
+def refresh_prices():
+    """Fetch Numista prices again for every linked item. Items with the owner's own price are
+    skipped. Stops early rather than spend the last of the month's requests."""
+    done = skipped = failed = 0
+    msg = ""
+    for i in db.all_items():
+        if not i.get("nid"):
+            continue
+        if (i.get("nman") or 0) > 0:
+            skipped += 1
+            continue
+        if requests_this_month() >= LIMIT - RESERVE:
+            msg = "Stopped to keep some of this month's Numista requests free."
+            break
+        old = i.get("nprice") or {}
+        year = i.get("year") or i.get("nyear")
+        same = old.get("issue") and str(old.get("year")) == str(year)
+        try:
+            price = grade_prices(i["nid"], year, i.get("mint") if i.get("kind") == "coin" else "",
+                                 old.get("issue") if same else None)
+        except NumistaError as e:
+            msg = str(e)
+            failed += 1
+            if "key" in msg or "limit" in msg or "reach" in msg:
+                break
+            continue
+        db.update_item(i["id"], lambda it, p=price: it.__setitem__("nprice", p))
+        done += 1
+    db.set_setting("numista_prices_ts", time.time())
+    return {"updated": done, "skipped": skipped, "failed": failed, "msg": msg}
+
+
+def prices_due():
+    return bool(key()) and prices_mode() == "auto" and time.time() - float(db.get_setting("numista_prices_ts", 0)) >= DAY
+
+
 def status():
     return {"configured": bool(key()), "key_from_env": bool(os.environ.get("NUMISTA_API_KEY")),
-            "used": requests_this_month(), "limit": LIMIT, "images_policy": images_policy()}
+            "used": requests_this_month(), "limit": LIMIT, "images_policy": images_policy(),
+            "prices_mode": prices_mode(), "prices_ts": float(db.get_setting("numista_prices_ts", 0))}

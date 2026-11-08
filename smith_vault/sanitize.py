@@ -47,9 +47,19 @@ def clean_nimg(n):
 def clean_nprice(n):
     if not isinstance(n, dict):
         return None
+    prices = {}
+    for g, v in (n.get("prices") if isinstance(n.get("prices"), dict) else {}).items():
+        if g in ("g", "vg", "f", "vf", "xf", "au", "unc") and isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < 1e9:
+            prices[g] = round(float(v), 2)
     unc = n.get("unc")
-    unc = round(num(unc), 2) if isinstance(unc, (int, float)) and not isinstance(unc, bool) and unc >= 0 else None
-    return {"unc": unc, "year": txt(n.get("year"), 4), "msg": txt(n.get("msg"), 160), "ts": num(n.get("ts"))}
+    unc = round(float(unc), 2) if isinstance(unc, (int, float)) and not isinstance(unc, bool) and 0 <= unc < 1e9 else None
+    issue = n.get("issue")
+    issue = issue if isinstance(issue, int) and not isinstance(issue, bool) and 0 < issue < 10 ** 9 else None
+    out = {"prices": prices, "unc": prices.get("unc", unc), "year": txt(n.get("year"), 4),
+           "msg": txt(n.get("msg"), 160), "ts": num(n.get("ts"))}
+    if issue:
+        out["issue"] = issue
+    return out
 
 
 def item(r, taken, now_ms=None, img_fn=media.normalize):
@@ -94,6 +104,11 @@ def item(r, taken, now_ms=None, img_fn=media.normalize):
             y = txt(r.get("year"), 4) or txt(r.get("nyear"), 4)   # nyear: older saves
             if re.fullmatch(r"\d{4}", y):
                 it["year"] = y
+        if r.get("ngrade") in ("g", "vg", "f", "vf", "xf", "au", "unc"):
+            it["ngrade"] = r["ngrade"]
+        nman = r.get("nman")
+        if isinstance(nman, (int, float)) and not isinstance(nman, bool) and 0 < nman < 1e9:
+            it["nman"] = round(float(nman), 2)
         nprice = clean_nprice(r.get("nprice"))
         if nprice:
             it["nprice"] = nprice
