@@ -427,7 +427,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def _background(stop):
     last_gc = 0
-    while not stop.wait(600):
+    while not stop.wait(10 if spot.is_live() else 600):
         try:
             if spot.configured() and spot.due():
                 spot.refresh()
@@ -436,6 +436,7 @@ def _background(stop):
         if time.time() - last_gc > 86400:
             last_gc = time.time()
             try:
+                spot.thin_live()
                 media.gc()
             except Exception as e:
                 print("picture cleanup failed:", e, file=sys.stderr)

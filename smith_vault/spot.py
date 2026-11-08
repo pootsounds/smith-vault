@@ -20,6 +20,16 @@ DEFAULTS = {"gold": 4000.0, "silver": 48.0, "platinum": 1600.0, "palladium": 140
 INTERVAL_MIN = int(os.environ.get("SPOT_INTERVAL_MINUTES", "240"))
 MIN_MANUAL_GAP_MIN = int(os.environ.get("SPOT_MIN_GAP_MINUTES", "60"))
 ATTEMPT_GAP_SEC = 300
+LIVE_SEC = 30                       # the free source (no key, no limit) refreshes this often
+LIVE_IDS = ("goldapicom",)
+
+
+def is_live(pid=None):
+    return (pid or provider_id()) in LIVE_IDS
+
+
+def interval_sec(pid=None):
+    return LIVE_SEC if is_live(pid) else INTERVAL_MIN * 60
 MAX_BODY = 1_000_000
 GRAM_PER_TOZ = 31.1034768
 PRICE_KEYS = ("price", "value", "last", "spot", "usd", "ask", "bid")
@@ -35,7 +45,7 @@ PROVIDERS = {
                       "cap": 90, "calls": 1,
                       "note": "One call fetches all four metals. Set the budget to your plan's monthly limit."},
     "goldapicom": {"name": "gold-api.com", "site": "https://gold-api.com", "env": None, "cap": 5000, "calls": 4, "nokey": True,
-                   "note": "Free. No key or account, and no monthly limit on live prices. Fetches each metal separately, so four calls per refresh."},
+                   "note": "Free. No key or account, and no monthly limit. Prices refresh every 30 seconds while this is selected."},
     "goldapi": {"name": "GoldAPI.io", "site": "https://www.goldapi.io", "env": "GOLDAPI_API_KEY",
                 "cap": 96, "calls": 4,
                 "note": "Uses four calls per refresh, one per metal. Set the budget to your plan's monthly limit."},
@@ -398,13 +408,14 @@ def _refresh(force=False):
     if pid == "manual":
         raise SpotError("Prices are set to be entered by hand. Choose a price source to fetch them.")
     last = _last(fetched_only=True)
-    if last and not force and last["source"] == pid and (time.time() - last["ts"]) < MIN_MANUAL_GAP_MIN * 60:
+    gap_min = 0 if is_live(pid) else MIN_MANUAL_GAP_MIN
+    if last and not force and last["source"] == pid and (time.time() - last["ts"]) < gap_min * 60:
         return {"refreshed": False, "reason": "Prices were updated less than an hour ago."}
-    if calls_used(pid) + P["calls"] > cap(pid):
+    if not is_live(pid) and calls_used(pid) + P["calls"] > cap(pid):
         return {"refreshed": False, "reason": f"The monthly budget of {cap(pid)} calls for {P['name']} is used up."}
     if not configured(pid):
         raise SpotError(f"Add your {P['name']} details in settings, or choose another price source.")
-    if time.time() - _last_attempt() < ATTEMPT_GAP_SEC:
+    if time.time() - _last_attempt() < (LIVE_SEC - 5 if is_live(pid) else ATTEMPT_GAP_SEC):
         return {"refreshed": False, "reason": "A fetch was just attempted. Wait a few minutes."}
     set_setting("spot_last_attempt", time.time())
     try:
@@ -422,7 +433,7 @@ def due():
     for a full interval instead of using up the monthly budget."""
     last = _last(fetched_only=True)
     newest = max(last["ts"] if last else 0, _last_attempt())
-    return (time.time() - newest) >= INTERVAL_MIN * 60
+    return (time.time() - newest) >= interval_sec()
 
 
 def _credit(source):
@@ -444,7 +455,7 @@ def latest():
         prices, source, ts = manual(), "manual", None
     age = None if ts is None else round((time.time() - ts) / 60)
     return {"prices": prices, "source": source, "as_of": ts, "age_minutes": age,
-            "stale": age is not None and pid != "manual" and age > INTERVAL_MIN * 3,
+            "stale": age is not None and pid != "manual" and age > (10 if is_live(pid) else INTERVAL_MIN * 3),
             "provider": {"id": pid, "name": PROVIDERS[pid]["name"]},
             "provider_configured": configured(pid), "credit": _credit(source),
             "budget": {"used": calls_used(pid), "cap": cap(pid)}, "manual_prices": manual()}
@@ -456,6 +467,16 @@ def use_manual(prices):
     merged = set_manual({**base, **prices})
     _store(merged, "manual")
     return latest()
+
+
+def thin_live():
+    """Prices fetched every 30 seconds pile up: keep one per hour once a day old."""
+    cut = time.time() - 86400
+    with conn() as c:
+        c.execute("delete from spot_history where source in (%s) and ts < ? and ts not in "
+                  "(select min(ts) from spot_history where source in (%s) and ts < ? "
+                  "group by cast(ts/3600 as int))" % ((",".join("?" * len(LIVE_IDS)),) * 2),
+                  (*LIVE_IDS, cut, *LIVE_IDS, cut))
 
 
 def history(days=30):

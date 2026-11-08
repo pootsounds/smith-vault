@@ -79,7 +79,7 @@ async function poll(){
     else if(r.spot!==spotTs){setSpot(await api('GET','/api/spot'));render()}
   }catch(e){}
 }
-function startPolling(){if(polling)return;polling=true;setInterval(poll,20000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})}
+function startPolling(){if(polling)return;polling=true;setInterval(poll,15000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)poll()})}
 const ago=m=>m==null?'':m<2?'just now':m<90?m+' minutes ago':m<2880?Math.round(m/60)+' hours ago':Math.round(m/1440)+' days ago';
 function renderSpotStatus(){
   const el=$('spstat'),s=spotInfo;if(!s){el.textContent='';return}

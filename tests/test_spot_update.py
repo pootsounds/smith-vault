@@ -5,6 +5,14 @@ from tests.helpers import Env
 from smith_vault import db, spot, update
 
 
+class LiveSource(unittest.TestCase):
+    def test_free_source_is_30s_and_others_are_not(self):
+        self.assertEqual(spot.interval_sec("goldapicom"), 30)
+        self.assertGreater(spot.interval_sec("metalcharts"), 600)
+        self.assertTrue(spot.is_live("goldapicom"))
+        self.assertFalse(spot.is_live("goldapi"))
+
+
 class Parsers(unittest.TestCase):
     def test_metalcharts(self):
         p = spot.parse({"data": {"XAU": 4000, "XAG": "48.5", "XPT": {"price": 1600}, "XPD": 1400}})
