@@ -104,7 +104,8 @@ const prem=(ppo,ref)=>{if(priv)return MASK;const d=ppo-ref;return (d>=0?'+':'−
 const gk=g=>String(g||'').toUpperCase().replace(/^(PCGS|NGC|ANACS)/,'').replace(/[^A-Z0-9]/g,'');
 const gradePrice=i=>(gp[i.ctype]||{})[gk(i.grade)];
 const unit=i=>i.follow&&gradePrice(i)!=null?gradePrice(i):(i.value||0);
-const val=i=>i.kind==='bullion'?i.oz*i.purity*i.qty*spot[i.metal]:i.kind==='coin'?Math.max(unit(i),(i.asw||0)*spot.silver)*(i.qty||1):(i.value||0)*(i.qty||1);
+const ncp=i=>i.nid&&i.nprice&&i.nprice.unc!=null?i.nprice.unc:null;
+const val=i=>ncp(i)!=null?ncp(i)*(i.qty||1):i.kind==='bullion'?i.oz*i.purity*i.qty*spot[i.metal]:i.kind==='coin'?Math.max(unit(i),(i.asw||0)*spot.silver)*(i.qty||1):(i.value||0)*(i.qty||1);
 
 function render(){
   renderSpotStatus();
@@ -224,7 +225,7 @@ function detail(id,mode){
       F.push(['Metal',META[i.metal][0]],['Purity',(i.purity*100).toFixed(2).replace(/\.?0+$/,'')+'%'],['Weight each',i.oz+' oz'],['Quantity',q],['Pure metal',trim3(i.oz*i.purity*q)+' oz'],['Spot price',usd2(spot[i.metal])+' per oz'],['Value each',usd2(v/q)],['Paid each',usd2(paid/q)]);
     }else if(i.kind==='coin'){
       const g=gradePrice(i),u=unit(i),melt=(i.asw||0)*spot.silver;
-      const how=melt>u&&i.asw?'Silver melt (above your price)':(i.follow&&g!=null?'Your grade prices':'Entered by you');
+      const how=ncp(i)!=null?'Numista uncirculated price':melt>u&&i.asw?'Silver melt (above your price)':(i.follow&&g!=null?'Your grade prices':'Entered by you');
       F.push(['Coin',esc(i.ctype)],['Year and mint',esc(sdesc(i)||'Not set')],['Grade',esc(i.grade||'Not set')],['Quantity',q],['Value each',usd2(v/q)],['Valued by',how],['Silver in each',i.asw?i.asw+' oz':'None'],['Melt value each',i.asw?usd2(melt):'None'],['Paid each',usd2(paid/q)]);
     }else{
       F.push(['Series',esc(i.series||'Not set')],['Grade',esc(i.grade||'Not set')],['Quantity',q],['Value each',usd2(v/q)],['Paid each',usd2(paid/q)]);
@@ -232,6 +233,7 @@ function detail(id,mode){
     if(i.kind==='bullion'){const pz=i.oz*i.purity*q;if(pz>0&&paid>0){const ref=i.sbuy>0?i.sbuy:spot[i.metal];F.push([i.sbuy>0?'Premium over spot when bought':"Paid over today's spot",prem(paid/pz,ref)])}}
     if(i.date)F.push(['Bought',esc(fmtYmd(i.date))]);if(i.dealer)F.push(['Bought from',esc(i.dealer)]);if(i.cert)F.push(['Cert number',esc(i.cert)]);if(i.loc)F.push(['Stored',esc(i.loc)]);if(i.notes)F.push(['Notes',esc(i.notes)]);
     if(i.added)F.push(['Added',fmtDate(i.added)]);
+    if(ncp(i)!=null&&i.kind!=='coin')F.push(['Valued by','Numista uncirculated price']);
     if(i.nid&&i.nprice)F.push(['Numista uncirculated'+(i.nprice.year?' ('+esc(i.nprice.year)+')':''),i.nprice.unc!=null?usd2(i.nprice.unc)+(i.nprice.msg?' <small>'+esc(i.nprice.msg)+'</small>':''):'<small>'+esc(i.nprice.msg||'No price')+'</small>']);
     if(i.nid)F.push(['Numista',`<a href="https://en.numista.com/catalogue/pieces${i.nid}.html" target="_blank" rel="noopener">N#${i.nid}</a>`]);
     F.push(['Paid in total',usd2(paid)],['Gain or loss',gainTxt(d,paid)]);

@@ -61,6 +61,8 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.click('#addBtn'); await p.selectOption('#kind', 'coin'); await p.fill('#name', 'Peace'); await p.selectOption('#ctype', { label: 'Peace dollar' });
     await p.fill('#year', '1923'); await p.fill('#mint', 'S'); await p.fill('#grade', 'MS63'); await p.fill('#value', '85'); await p.fill('#cqty', '2'); await p.fill('#cost', '150');
     await p.click('#save');
+    const nv = await p.evaluate(() => [val({kind:'bullion',metal:'silver',oz:1,purity:1,qty:2}), val({kind:'bullion',metal:'silver',oz:1,purity:1,qty:2,nid:5,nprice:{unc:70}}), val({kind:'coin',ctype:'x',asw:.77,value:1,qty:3,nid:5,nprice:{unc:null}})]);
+    ok('Numista uncirculated price replaces spot value only when it exists', nv[1] === 140 && nv[0] !== 140 && nv[2] === 3 * .77 * (await p.evaluate(() => spot.silver)), JSON.stringify(nv));
     // a note
     await p.click('#addBtn'); await p.selectOption('#kind', 'note'); await p.fill('#name', '$5 Silver Certificate'); await p.fill('#series', 'Series 1899'); await p.fill('#grade', 'PMG 30'); await p.fill('#value', '140'); await p.fill('#cost', '95');
     await p.click('#save');
