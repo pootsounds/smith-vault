@@ -230,3 +230,7 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 [data-art=corner] .art.bar{height:calc(190px / var(--ar,1.667));bottom:calc(-95px / var(--ar,1.667));border-radius:12px}
 [data-art=mark] .art.bar{height:calc(260px / var(--ar,1.667));bottom:calc(-80px / var(--ar,1.667));border-radius:16px}
 [data-art=medal] .art.bar{width:98px;height:calc(98px / var(--ar,1.667));border-radius:9px;right:12px;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
+.iimg.tall,.thumb.tall{flex:0 0 auto;height:84px;width:calc(84px * var(--ar,.64));border-radius:9px;align-self:center}
+[data-art=corner] .art.tall{height:190px;width:calc(190px * var(--ar,.64));right:calc(-95px * var(--ar,.64));bottom:-95px;border-radius:12px}
+[data-art=mark] .art.tall{height:260px;width:calc(260px * var(--ar,.64));right:-40px;border-radius:16px}
+[data-art=medal] .art.tall{height:92px;width:calc(92px * var(--ar,.64));bottom:34px;border-radius:9px;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}

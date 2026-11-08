@@ -726,7 +726,7 @@ const MC={gold:['#f3d77a','#926c1c'],silver:['#f7f9fc','#8a919c'],platinum:['#a9
 const POL=[['all','Numista, then mine','Numista pictures fill in wherever you have not added your own'],['licensed_only','Openly licensed only','Only Numista pictures whose license is stated'],['off','Only my pictures','Never download or show Numista pictures']];
 const gph=g=>typeImg[groupKey(g[0])]||(g.find(x=>x.img)||{}).img||g.map(nimgUrl).find(Boolean)||ph(g[0]);
 const isBar=i=>!!i&&i.kind==='bullion'&&/\b(bars?|ingots?|bricks?)\b/i.test(i.name||'');
-/* A picture gets a frame with its own proportions when it is clearly wider than tall (a bar, a note); coins stay round.
+/* A picture gets a frame with its own proportions when it is clearly wider or taller than square (a bar, a note); coins stay round.
    The size comes from the server (Numista pictures) or is measured here once the picture loads. */
 const dimsCache=new Map();
 function probe(url){if(dimsCache.has(url))return;dimsCache.set(url,null);const im=new Image();
@@ -736,10 +736,10 @@ function arOf(g,url){
   if(/^data:/.test(url))return isBar(g[0])?1.667:0;
   let w=0,h=0;const x=g.find(y=>y.nimg&&y.nimg.w&&y.nimg.h&&nimgUrl(y)===url);
   if(x){w=x.nimg.w;h=x.nimg.h}else{const d=dimsCache.get(url);if(d){w=d[0];h=d[1]}else probe(url)}
-  const r=w&&h?w/h:0;return r>=1.12?Math.min(r,2.4):0}
+  const r=w&&h?w/h:0;return r>=1.12?Math.min(r,2.4):r>0&&r<=0.89?Math.max(r,0.5):0}
 const barOf=(g,url)=>arOf(g,url)>0;
 const arSt=(g,url)=>{const a=arOf(g,url);return a?';--ar:'+a.toFixed(3):''};
-const arCls=(g,url)=>arOf(g,url)?' bar':'';
+const arCls=(g,url)=>{const a=arOf(g,url);return a>1?' bar':a>0?' tall':''};
 const ph=i=>{if(i.img)return i.img;const t=typeImg[groupKey(i)];if(t)return t;const nu=nimgUrl(i);if(nu)return nu;const c=MC[bucket(i)],d=`<defs><radialGradient id='g' cx='.35' cy='.3' r='.9'><stop offset='0' stop-color='${c[0]}'/><stop offset='1' stop-color='${c[1]}'/></radialGradient></defs>`;
   if(!i.img&&isBar(i))return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'>${d}<polygon points='34,12 166,12 192,44 8,44' fill='${c[0]}'/><rect x='8' y='44' width='184' height='64' rx='6' fill='url(#g)'/><rect x='24' y='56' width='152' height='40' rx='3' fill='none' stroke='${c[1]}' stroke-width='2.5' opacity='.65'/><rect x='46' y='68' width='108' height='5' rx='2' fill='${c[1]}' opacity='.5'/><rect x='64' y='80' width='72' height='5' rx='2' fill='${c[1]}' opacity='.5'/></svg>`).replace(/'/g,'%27');
   const b=i.kind==='note'?`<rect x='14' y='50' width='172' height='100' rx='8' fill='url(#g)'/><rect x='26' y='62' width='148' height='76' rx='4' fill='none' stroke='${c[1]}' stroke-width='2' opacity='.7'/><circle cx='100' cy='100' r='24' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.7'/>`:`<circle cx='100' cy='100' r='96' fill='url(#g)'/><circle cx='100' cy='100' r='84' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.6'/><circle cx='100' cy='100' r='62' fill='none' stroke='${c[1]}' stroke-width='2' opacity='.45'/><path d='M100 60l9 26 27 1-21 17 8 27-23-15-23 15 8-27-21-17 27-1z' fill='${c[1]}' opacity='.6'/>`;
