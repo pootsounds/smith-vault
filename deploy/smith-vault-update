@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# Update Smith Vault from GitHub. The database is backed up first. Run as root on the server:
+#   smith-vault-update            update now
+#   smith-vault-update --check    only say whether an update is waiting
+set -euo pipefail
+cd /opt/smith-vault
+out=$(runuser -u smithvault -- env HOME=/var/lib/smith-vault DATA_DIR=/var/lib/smith-vault/data \
+      python3 -m smith_vault.update "$@")
+echo "$out"
+if [[ "$out" == *"'updated': True"* ]]; then
+  systemctl restart smith-vault
+  echo "Smith Vault restarted."
+fi

@@ -1,0 +1,126 @@
+"""Clean anything that comes from outside (the browser, a backup file) before it is
+stored. Unknown fields are dropped, numbers are bounded, text is length-limited, and
+pictures must be real stored files. Mirrors sanitizeBackup in static/app.js."""
+import math, re, time
+from urllib.parse import urlparse
+
+from . import media
+
+KINDS = ("bullion", "coin", "note")
+METALS = ("gold", "silver", "platinum", "palladium")
+MAX_ID = 2 ** 53
+YMD = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+def num(v, default=0.0):
+    if isinstance(v, bool) or v is None or v == "":
+        return default
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return default
+    return f if math.isfinite(f) else default
+
+
+def txt(v, n=200):
+    return v[:n] if isinstance(v, str) else ""
+
+
+def ymd(v):
+    return v if isinstance(v, str) and YMD.match(v) else ""
+
+
+def https_url(v):
+    v = txt(v, 400)
+    u = urlparse(v)
+    return v if u.scheme == "https" and u.hostname and not u.username else ""
+
+
+def clean_nimg(n):
+    if not isinstance(n, dict) or not isinstance(n.get("file"), str) or not media.NAME_RE.match(n["file"]):
+        return None
+    return {"file": n["file"], "credit": txt(n.get("credit")), "credit_url": https_url(n.get("credit_url")),
+            "lic_name": txt(n.get("lic_name"), 120), "lic_url": https_url(n.get("lic_url")),
+            "ts": num(n.get("ts"))}
+
+
+def item(r, taken, now_ms=None, img_fn=media.normalize):
+    """One item, or None if it is not usable. `taken` is the set of ids already used."""
+    if not isinstance(r, dict) or r.get("kind") not in KINDS or not isinstance(r.get("name"), str) \
+            or not r["name"].strip() or (r["kind"] == "bullion" and r.get("metal") not in METALS):
+        return None
+    now_ms = now_ms or int(time.time() * 1000)
+    iid = int(num(r.get("id"), 0))
+    if not 0 < iid < MAX_ID or iid in taken:
+        iid = now_ms
+        while iid in taken:
+            iid += 1
+    taken.add(iid)
+    k = r["kind"]
+    it = {"id": iid, "added": num(r.get("added"), now_ms), "kind": k, "name": txt(r["name"]).strip(),
+          "cost": max(0.0, num(r.get("cost"))), "qty": max(1, int(num(r.get("qty"), 1))),
+          "date": ymd(r.get("date")), "dealer": txt(r.get("dealer")), "cert": txt(r.get("cert")),
+          "loc": txt(r.get("loc")), "notes": txt(r.get("notes"), 2000)}
+    if k == "bullion":
+        it.update(metal=r["metal"], purity=min(1.0, max(0.0, num(r.get("purity"), .999))),
+                  oz=max(0.0, num(r.get("oz"))), sbuy=max(0.0, num(r.get("sbuy"))))
+    else:
+        it.update(series=txt(r.get("series")), grade=txt(r.get("grade"), 40), value=max(0.0, num(r.get("value"))))
+        if k == "coin":
+            it.update(ctype=txt(r.get("ctype"), 80), asw=max(0.0, num(r.get("asw"))), year=txt(r.get("year"), 4),
+                      mint=txt(r.get("mint"), 2), follow=bool(r.get("follow")))
+    s = r.get("sold")
+    if isinstance(s, dict) and s.get("price") is not None and not isinstance(s.get("price"), bool) \
+            and math.isfinite(num(s.get("price"), float("nan"))):
+        it["sold"] = {"date": ymd(s.get("date")) or time.strftime("%Y-%m-%d"), "price": max(0.0, num(s["price"]))}
+    img = img_fn(r.get("img")) if r.get("img") else None
+    if img:
+        it["img"] = img
+    nid = int(num(r.get("nid"), 0))
+    if 0 < nid < 10 ** 9:
+        it["nid"] = nid
+        nimg = clean_nimg(r.get("nimg"))
+        if nimg:
+            it["nimg"] = nimg
+    return it
+
+
+def grade_prices(d):
+    out = {}
+    if isinstance(d, dict):
+        for t, row in list(d.items())[:200]:
+            if isinstance(t, str) and isinstance(row, dict) and len(t) <= 80:
+                clean = {}
+                for g, v in list(row.items())[:60]:
+                    f = num(v, -1.0)
+                    if isinstance(g, str) and len(g) <= 12 and f >= 0:
+                        clean[g] = f
+                out[t] = clean
+    return out
+
+
+def type_images(d, img_fn=media.normalize):
+    out = {}
+    if isinstance(d, dict):
+        for k, v in list(d.items())[:2000]:
+            u = img_fn(v) if isinstance(k, str) and len(k) <= 200 else None
+            if u:
+                out[k] = u
+    return out
+
+
+def backup(d):
+    """A whole backup file. Raises ValueError with a message the person can read."""
+    if not isinstance(d, dict) or not isinstance(d.get("items"), list):
+        raise ValueError("This is not a Smith Vault backup file.")
+    if len(d["items"]) > 20000:
+        raise ValueError("That backup has too many entries.")
+    taken, items, skipped = set(), [], 0
+    for r in d["items"]:
+        it = item(r, taken)
+        if it:
+            items.append(it)
+        else:
+            skipped += 1
+    return {"items": items, "gp": grade_prices(d.get("gp")), "typeImg": type_images(d.get("typeImg")),
+            "skipped": skipped}

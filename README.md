@@ -1,1 +1,103 @@
 # Smith Vault & Co. Ledger
+
+A private ledger for your coins, bullion, and paper currency. It runs on your own server (for
+example a Proxmox LXC container), values everything at live spot prices, and works like an app
+on your phone.
+
+- Bullion valued by metal, weight, and purity at spot. Classic US silver coins valued at the
+  higher of your own grade price or silver melt.
+- Gain and loss by metal, sold items and realized gains, search and sort, a hide-amounts button.
+- Prices from MetalCharts (default), MetalpriceAPI, GoldAPI, any JSON feed you point it at, or
+  typed by hand. A monthly call budget stops it before your plan's limit.
+- Optional Numista lookup, with each picture's credit and license shown on the card.
+- Your own pictures, CSV export, full backup and restore.
+- Updates itself from this GitHub repository when you ask it to.
+
+There is nothing to install except Python 3.11 or newer and git. The server uses only Python's
+standard library.
+
+## Install on a Proxmox LXC container
+
+1. Create a Debian 12 container (1 CPU, 512 MB memory, 4 GB disk is plenty) and open its console as root.
+2. Make a read-only key so the container can download the private repository, and show it:
+
+   ```
+   apt-get update && apt-get install -y git openssh-client
+   ssh-keygen -t ed25519 -N "" -f /root/.ssh/id_ed25519 && cat /root/.ssh/id_ed25519.pub
+   ```
+
+3. On GitHub open the repository > Settings > Deploy keys > Add deploy key, paste that line, and
+   leave "Allow write access" off.
+4. Download and run the installer:
+
+   ```
+   GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new" git clone git@github.com:pootsounds/smith-vault.git /root/sv-setup
+   bash /root/sv-setup/deploy/install.sh git@github.com:pootsounds/smith-vault.git
+   ```
+
+5. It prints your login password and starts the service. Open `http://<container address>:8000`.
+   The user name can be anything. The password is also saved in `/etc/smith-vault.env`.
+   You can delete `/root/sv-setup` afterwards.
+
+## Put it behind HTTPS (needed for the phone app)
+
+Phones only install this as a proper app, with its offline shell and icon, over HTTPS. The
+easiest private way is Tailscale: install Tailscale on the container and your phone, then on the
+container run
+
+```
+tailscale serve --bg 8000
+```
+
+and open the `https://<name>.<tailnet>.ts.net` address it prints. Nothing is exposed to the
+internet. On the phone, use Share > Add to Home Screen (iPhone) or Install app (Android).
+Avoid opening port 8000 to the public internet: the login uses HTTP Basic, which is only safe
+over HTTPS.
+
+## Updating
+
+Two ways, both back up the database first:
+
+- In the app: Data and security > Updates > Check for updates > Update now. (Needs a password set.)
+- On the server: `smith-vault-update` (or `smith-vault-update --check`).
+
+Open apps show a "new version is ready" bar, and the page reloads onto the new version.
+If the server has changes of its own that GitHub does not, or files were edited by hand, the
+update stops instead of overwriting them.
+
+## Where things live
+
+| Path | What |
+| --- | --- |
+| `/opt/smith-vault` | the program (a git clone of this repository) |
+| `/var/lib/smith-vault/data` | your vault: `vault.db`, `media/` pictures, `backups/` |
+| `/etc/smith-vault.env` | settings and optional keys (see `.env.example`) |
+
+Back up `/var/lib/smith-vault/data`, or use Data and security > Full backup, which also embeds
+your pictures. Database copies are kept automatically before every update and restore (newest 14).
+
+## Spot price sources and keys
+
+Choose the source under Data and security. Keys can be pasted there (stored in the server's
+private data folder, never sent back to the browser) or set in `/etc/smith-vault.env`.
+A custom source can be any https JSON feed; addresses on private networks are refused unless
+`SPOT_ALLOW_PRIVATE=1`.
+
+## What has and has not been checked
+
+Automatic tests cover the server, the app in a real browser, backup and restore, login, the
+update mechanism, and the spot price and Numista logic with simulated responses. Not yet checked
+against the real services: the response formats of MetalCharts, MetalpriceAPI, GoldAPI and the
+Numista picture fields (only the license field names come from Numista's documentation), the
+installer on a fresh Debian container, and the phone "Add to Home Screen" flow. Check the first
+real price fetch and the first Numista lookup and report anything odd.
+
+## Development
+
+```
+python3 -m unittest discover -s tests -t .    # server tests
+node tests/e2e.js                             # browser test (needs: npm i playwright)
+VAULT_PORT=8000 DATA_DIR=/tmp/sv python3 -m smith_vault
+```
+
+See `CLAUDE.md` for how the code is organized and the rules for changing it.

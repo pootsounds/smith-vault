@@ -1,0 +1,19 @@
+[Unit]
+Description=Smith Vault & Co. Ledger
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=smithvault
+WorkingDirectory=/opt/smith-vault
+EnvironmentFile=/etc/smith-vault.env
+Environment=DATA_DIR=/var/lib/smith-vault/data
+Environment=HOME=/var/lib/smith-vault
+ExecStart=/usr/bin/python3 -m smith_vault
+# Always restart: the in-app update stops the program and expects this to start it again.
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

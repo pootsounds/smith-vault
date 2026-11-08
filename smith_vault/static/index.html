@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Smith Vault &amp; Co. Ledger</title>
+<meta name="theme-color" content="#141318">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Smith Vault">
+<link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Manrope:wght@400;500;600&family=Playfair+Display:wght@500;600&family=Bodoni+Moda:wght@500;600&family=Cinzel:wght@500;600&family=Abril+Fatface&family=Libre+Caslon+Text:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><span class="brand" aria-label="Smith Vault &amp; Co. Ledger. Coin, bullion, currency"><span class="bn">Smith Vault</span><span class="co">&amp; Co. Ledger</span><span class="tl">Coin · Bullion · Currency</span></span><div class="bt"><button id="privBtn" class="ico" type="button" aria-pressed="false" aria-label="Hide dollar amounts"></button><button id="lookBtn">Appearance</button></div></div>
+  <div class="spot" id="spot"></div>
+  <p class="spstat" id="spstat" role="status"></p>
+  <section class="hero">
+    <small>Total vault value</small>
+    <div class="total" id="total">$0</div>
+    <div class="sub" id="sub"></div>
+    <div class="mix" id="mix"></div>
+    <div class="legend" id="legend"></div>
+    <div class="gch" id="gch"></div>
+  </section>
+  <div class="tabs" id="tabs"></div>
+  <div class="finder"><input id="q" type="search" placeholder="Search name, year, mint, grade, dealer" aria-label="Search your vault" autocomplete="off"><select id="sort" aria-label="Sort"><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="loss">Biggest loss</option><option value="name">Name, A to Z</option><option value="recent">Recently added</option></select></div>
+  <div id="grid"></div>
+  <div class="sold" id="sold"></div>
+  <p class="note">Prototype: spot prices are sample values you can edit above, and data is saved only in this browser. The full version pulls live spot prices and stores everything on your server.</p>
+</div>
+
+<dialog id="ldlg" class="wide">
+  <div class="dh"><h2>Appearance</h2><button id="lclose" type="button">Done</button></div>
+  <div class="dbody">
+  <section class="sec"><h3 class="lh">Profiles</h3><p class="ld">Ready-made pairings of colors and fonts.</p><div class="chips" id="profs"></div></section>
+  <section class="sec"><h3 class="lh">Colors</h3><p class="ld">Background, panel, and text colors. The metal colors stay the same.</p><div class="chips" id="pals"></div></section>
+  <section class="sec"><h3 class="lh">Fonts</h3><p class="ld">The typeface for headings and text, with a separate choice for numbers.</p><div class="chips" id="sets"></div>
+  <h4 class="ls">Numbers</h4><div class="fonts" id="fonts"></div></section>
+  <section class="sec"><h3 class="lh">Card images</h3><p class="ld">Where pictures come from, and how they appear on each card.</p><h4 class="ls">Picture source</h4><div class="chips" id="psrc"></div><p class="ld" id="psnote" style="margin-top:8px"></p><h4 class="ls">Style</h4><div class="chips" id="arts"></div>
+</section>
+  </div>
+</dialog>
+
+<dialog id="idlg" class="wide">
+  <div class="dh"><h2 id="itit"></h2><button id="iclose" type="button">Done</button></div>
+  <div class="dbody" id="ibody"></div>
+</dialog>
+
+<dialog id="rdlg">
+  <h2>Remove from vault?</h2>
+  <p class="ld" id="rwhat" style="font-size:14px;color:var(--text)"></p>
+  <p class="ld">This permanently deletes the entry. It can't be undone.</p>
+  <label>Type <b>remove</b> to confirm <input id="rtype" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+  <div class="actions"><button id="rcancel" type="button">Cancel</button><button id="rgo" type="button" class="danger" disabled>Remove</button></div>
+</dialog>
+
+<dialog id="sdlg">
+  <h2>Record a sale</h2>
+  <p class="ld" id="swhat" style="font-size:14px;color:var(--text)"></p>
+  <div class="two"><label>Quantity sold <input id="sqty" type="number" min="1" step="1"></label><label>Sale date <input id="sdate" type="date"></label></div>
+  <label>Total received (USD) <input id="sprice" type="number" step="0.01" min="0"></label>
+  <p class="note" id="shint" role="status" style="margin:8px 0 0"></p>
+  <div class="actions"><button id="scancel" type="button">Cancel</button><button id="sgo" type="button" class="go">Record sale</button></div>
+</dialog>
+
+<dialog id="ddlg" class="wide">
+  <div class="dh"><h2>Data and security</h2><button id="dclose" type="button">Done</button></div>
+  <div class="dbody">
+  <section class="sec"><h3 class="lh">Spot price source</h3><p class="ld">Where live metal prices come from. Pick one and paste its key once. The key stays on your server and is never shown again. The budget keeps Smith Vault under your plan's monthly limit.</p><div id="spui"></div></section>
+  <section class="sec"><h3 class="lh">Numista</h3><p class="ld">Looks up coin details and pictures. Pictures keep their credit and license on the card.</p><div id="numui"></div></section>
+  <section class="sec"><h3 class="lh">Export</h3><p class="ld">The spreadsheet lists everything you hold and have sold, for your records or an insurer. The full backup also keeps your settings, grade prices, and pictures.</p>
+    <div class="picbtns"><button type="button" class="pbtn" data-export="csv">Spreadsheet (CSV)</button><button type="button" class="pbtn" data-export="json">Full backup (JSON)</button></div><p class="ld" id="xmsg" role="status" style="margin-top:8px"></p></section>
+  <section class="sec"><h3 class="lh">Restore</h3><p class="ld">Load a full backup file. This replaces everything currently in your vault. The server saves a copy of its database first.</p>
+    <input type="file" id="rfile" accept=".json,application/json"><p class="ld" id="rmsg" role="status" style="margin-top:8px"></p>
+    <div class="picbtns" id="rbtns" hidden><button type="button" class="pbtn gold" id="rsgo">Replace my vault</button><button type="button" class="lnkbtn" id="rsno">Cancel</button></div></section>
+  <section class="sec"><h3 class="lh">App lock</h3><p class="ld">Asks for a PIN each time the app opens on this device. It only hides the screen and is not encryption. Real protection is the server password (VAULT_PASSWORD) and a private network or HTTPS.</p><div id="lockui"></div></section>
+  <section class="sec"><h3 class="lh">Updates</h3><div id="updui"></div></section>
+  </div>
+</dialog>
+
+<div id="newver" role="status" hidden><span>A new version is ready.</span><button type="button" id="reloadBtn">Reload</button></div>
+<div id="boot" role="status"><div class="lockbox"><span class="brand"><span class="bn">Smith Vault</span><span class="co">&amp; Co. Ledger</span></span><p class="ld" id="bootmsg" style="margin-top:16px">Opening the vault…</p><button id="bootretry" class="go" type="button" hidden>Try again</button></div></div>
+<div id="lock" hidden><div class="lockbox"><span class="brand"><span class="bn">Smith Vault</span><span class="co">&amp; Co. Ledger</span></span><p class="ld" style="margin-top:16px">Enter your PIN to open</p><input id="pin" type="password" inputmode="numeric" autocomplete="off" aria-label="PIN"><button id="unlock" class="go" type="button">Unlock</button><p class="note" id="pinerr" role="alert" style="min-height:1.4em;margin-top:10px"></p></div></div>
+
+<dialog id="gdlg">
+  <h2>Grade prices</h2>
+  <p class="note" style="margin:0 0 6px">Your price for one coin at each grade. Coins set to follow these prices update automatically. Leave a grade blank if you have no price for it.</p>
+  <label>Coin <select id="gtype"></select></label>
+  <div class="two" id="gtable"></div>
+  <div class="actions"><button id="gclose" type="button" class="go">Done</button></div>
+</dialog>
+
+<dialog id="dlg">
+  <form method="dialog" id="f">
+    <h2 id="dtitle">Add to vault</h2>
+    <label>Type
+      <select id="kind"><option value="bullion">Bullion (coin, bar, round)</option><option value="note">Paper currency</option><option value="coin">Classic US coin</option></select>
+    </label>
+    <label>Name <input id="name" required placeholder="1 oz American Silver Eagle"></label>
+    <details id="nlook" class="nlook"><summary>Look up on Numista (optional)</summary>
+      <p class="note" id="nhint" style="margin:6px 0"></p>
+      <div class="nrow"><input id="nq" placeholder="Peace dollar, 1921" aria-label="Search Numista"><button type="button" class="pbtn" id="nsearch">Search</button></div>
+      <div id="nres" class="nres"></div><p class="note" id="nlinked" style="margin:6px 0 0"></p>
+    </details>
+    <div class="two" id="metalRow">
+      <label>Metal <select id="metal"><option value="gold">Gold</option><option value="silver">Silver</option><option value="platinum">Platinum</option><option value="palladium">Palladium</option></select></label>
+      <label>Purity <input id="purity" type="number" step="0.0001" value="0.999"></label>
+      <label>Troy oz each <input id="oz" type="number" step="0.001" value="1"></label>
+      <label>Quantity <input id="qty" type="number" min="1" value="1"></label>
+    </div>
+    <div id="coinRow" hidden>
+      <div class="two">
+        <label>Coin <select id="ctype"></select></label>
+        <label>Quantity <input id="cqty" type="number" min="1" value="1"></label>
+      </div>
+      <label id="aswLab" hidden>Silver in each coin (troy oz) <input id="aswx" type="number" step="0.0001" min="0" placeholder="Example: 0.1808"></label>
+    </div>
+    <div id="manualRow" hidden>
+      <div class="two" id="ymRow" hidden>
+        <label>Year <input id="year" inputmode="numeric" maxlength="4" placeholder="1923"></label>
+        <label>Mint mark <input id="mint" list="mints" maxlength="2" placeholder="S, D, P, CC"></label><datalist id="mints"><option value="P"><option value="D"><option value="S"><option value="O"><option value="CC"><option value="W"><option value="C"></datalist>
+      </div>
+      <div class="two">
+        <label id="serLab">Series <input id="series" placeholder="Series 1899"></label>
+        <label>Grade <input id="grade" list="grades" placeholder="MS63 or PMG 30"></label><datalist id="grades"></datalist>
+      </div>
+      <label>Current value each (USD) <input id="value" type="number" step="0.01" value="0"></label>
+      <div id="followWrap" hidden>
+        <label class="chk"><input id="follow" type="checkbox" checked> Use my grade prices when available</label>
+        <p class="note" id="hint" style="margin:6px 0 0"></p>
+      </div>
+    </div>
+    <label>Total paid (USD) <input id="cost" type="number" step="0.01" value="0"></label>
+    <label>Your own picture (optional) <input id="photo" type="file" accept="image/*"></label>
+    <details id="more"><summary>More details (optional)</summary>
+      <label>Date bought <input id="pdate" type="date"></label>
+      <label>Bought from <input id="dealer" placeholder="Dealer, show, or website"></label>
+      <label id="certLab">Grading cert number <input id="cert" placeholder="PCGS or NGC number"></label>
+      <label id="sbuyLab">Spot price when bought, per oz <input id="sbuy" type="number" step="0.01" min="0" placeholder="Lets Vault show your true premium"></label>
+      <label>Stored where <input id="loc" placeholder="Home safe, bank box, depository"></label>
+      <label>Notes <input id="fnotes"></label>
+    </details>
+    <div class="actions"><button value="cancel" formnovalidate>Cancel</button><button class="go" value="ok" id="save">Save item</button></div>
+  </form>
+</dialog>
+
+<script src="/app.js" defer></script>
+</body>
+</html>

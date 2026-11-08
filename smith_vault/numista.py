@@ -1,0 +1,166 @@
+"""Numista API client. Each install uses its own key (NUMISTA_API_KEY or saved in settings).
+
+A coin's picture is downloaded once, stored on disk, and recorded on the item with the
+credit and license Numista returned, so it can be shown with attribution, re-checked,
+or hidden later. Field names other than the license ones are from Numista's public
+documentation and have not been checked against a live response: verify on first use.
+"""
+import json, os, re, time
+from urllib.parse import urlparse
+
+from . import db, httpc, media
+
+BASE = "https://api.numista.com/v3"
+TTL = 30 * 86400
+LIMIT = 2000
+
+
+class NumistaError(Exception):
+    pass
+
+
+def key():
+    return os.environ.get("NUMISTA_API_KEY") or db.get_setting("numista_key", "") or ""
+
+
+def set_key(k):
+    k = str(k).strip()
+    if len(k) > 200 or re.search(r"[\r\n\x00\s]", k):
+        raise ValueError("That key does not look valid.")
+    db.set_setting("numista_key", k)
+
+
+def _qkey():
+    return "numista_requests_" + time.strftime("%Y%m", time.gmtime())
+
+
+def requests_this_month():
+    return int(db.get_setting(_qkey(), 0))
+
+
+def images_policy():
+    p = db.get_setting("images_policy", "all")
+    return p if p in ("all", "licensed_only", "off") else "all"
+
+
+def _get(path, **params):
+    k = key()
+    if not k:
+        raise NumistaError("Add your Numista API key in Data and security first.")
+    if requests_this_month() >= LIMIT:
+        raise NumistaError("This month's 2,000 Numista requests are used up.")
+    db.set_setting(_qkey(), requests_this_month() + 1)
+    try:
+        r = httpc.get(BASE + path, headers={"Numista-API-Key": k}, params=params, max_bytes=2_000_000)
+    except Exception as e:
+        raise NumistaError("Could not reach Numista (%s)." % type(e).__name__)
+    if r.status in (401, 403):
+        raise NumistaError("Numista rejected the API key.")
+    if r.status == 429:
+        raise NumistaError("Numista's request limit was reached.")
+    if r.status >= 400:
+        raise NumistaError("Numista returned an error (HTTP %d)." % r.status)
+    try:
+        return json.loads(r.body.decode("utf-8"))
+    except ValueError:
+        raise NumistaError("Numista did not return JSON.")
+
+
+def _years(t):
+    a, b = t.get("min_year"), t.get("max_year")
+    return str(a) if a == b or not b else "%s-%s" % (a, b)
+
+
+def search(q, category="coin"):
+    q = str(q).strip()[:100]
+    if len(q) < 2:
+        raise NumistaError("Type at least two letters to search.")
+    if category not in ("coin", "banknote", "exonumia"):
+        category = "coin"
+    data = _get("/types", q=q, lang="en", category=category, count=20)
+    return [{"id": t["id"], "n_number": "N#%s" % t["id"], "title": t.get("title"),
+             "issuer": (t.get("issuer") or {}).get("name"), "years": _years(t),
+             "thumbnail": t.get("obverse_thumbnail")} for t in data.get("types", []) if isinstance(t.get("id"), int)]
+
+
+def get_type(tid, force=False):
+    with db.conn() as c:
+        row = c.execute("select ts, body from type_cache where id=?", (tid,)).fetchone()
+    if row and not force and time.time() - row["ts"] < TTL:
+        return json.loads(row["body"])
+    t = _get("/types/%d" % tid, lang="en")
+    with db.conn() as c:
+        c.execute("insert or replace into type_cache values (?,?,?)", (tid, time.time(), json.dumps(t)))
+    return t
+
+
+def obverse_info(t):
+    o = t.get("obverse") or {}
+    return {"url": o.get("picture") or o.get("thumbnail"),
+            "credit": o.get("picture_copyright"), "credit_url": o.get("picture_copyright_url"),
+            "lic_name": o.get("picture_license_name"), "lic_url": o.get("picture_license_url")}
+
+
+def download(url, tid):
+    """Pictures are only fetched from numista.com itself, over https, with no redirects."""
+    u = urlparse(url or "")
+    host = (u.hostname or "").lower()
+    if u.scheme != "https" or not (host == "numista.com" or host.endswith(".numista.com")):
+        raise NumistaError("Numista gave a picture address that is not allowed.")
+    try:
+        r = httpc.get(url, timeout=30, max_bytes=media.MAX_BYTES)
+    except Exception:
+        raise NumistaError("The Numista picture could not be downloaded.")
+    ext = media.sniff(r.body) if r.status == 200 else None
+    if not ext:
+        raise NumistaError("The Numista picture was not a usable image.")
+    name = "numista-%d-obv%s" % (tid, ext)
+    media.store_named(name, r.body)
+    return name
+
+
+def attach(item_id, tid, force=False):
+    """Record the Numista link on an item and save its obverse picture with credit and
+    license. Returns the updated item."""
+    if not isinstance(tid, int) or not 0 < tid < 10 ** 9:
+        raise NumistaError("That is not a valid Numista number.")
+    t = get_type(tid, force)
+    info = obverse_info(t)
+    fn = None
+    if info["url"] and images_policy() != "off":
+        fn = download(info["url"], tid)
+    nimg = None
+    if fn:
+        from . import sanitize
+        nimg = sanitize.clean_nimg({"file": fn, "credit": info["credit"], "credit_url": info["credit_url"],
+                                    "lic_name": info["lic_name"], "lic_url": info["lic_url"], "ts": time.time()})
+
+    def apply(it):
+        it["nid"] = tid
+        if nimg:
+            it["nimg"] = nimg
+        else:
+            it.pop("nimg", None)
+    it = db.update_item(item_id, apply)
+    if it is None:
+        raise NumistaError("That item no longer exists.")
+    return it
+
+
+def recheck(limit=25):
+    """Look up credit and license again for items with a Numista link, oldest check first."""
+    todo = [i for i in db.all_items() if i.get("nid")]
+    todo.sort(key=lambda i: (i.get("nimg") or {}).get("ts", 0))
+    changed = []
+    for i in todo[:limit]:
+        before = (i.get("nimg") or {}).get("lic_name")
+        after_item = attach(i["id"], i["nid"], True)
+        after = (after_item.get("nimg") or {}).get("lic_name")
+        if before != after:
+            changed.append({"id": i["id"], "was": before, "now": after})
+    return {"checked": min(limit, len(todo)), "license_changed": changed}
+
+
+def status():
+    return {"configured": bool(key()), "key_from_env": bool(os.environ.get("NUMISTA_API_KEY")),
+            "used": requests_this_month(), "limit": LIMIT, "images_policy": images_policy()}

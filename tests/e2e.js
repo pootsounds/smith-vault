@@ -1,0 +1,164 @@
+// Real-browser test against a real server. Run:  node tests/e2e.js
+const { chromium } = require('playwright');
+const { spawn } = require('child_process');
+const fs = require('fs'), os = require('os'), path = require('path');
+
+const port = 20000 + Math.floor(Math.random() * 9000), PW = 'test pass';
+const data = fs.mkdtempSync(path.join(os.tmpdir(), 'sv-'));
+const root = path.dirname(__dirname);
+let fails = 0;
+const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PASS ' : 'FAIL ') + name + (cond ? '' : '  ' + (extra || ''))); };
+
+(async () => {
+  const srv = spawn('python3', ['-m', 'smith_vault'], { cwd: root, env: { ...process.env, DATA_DIR: data, VAULT_PORT: String(port), VAULT_HOST: '127.0.0.1', VAULT_PASSWORD: PW }, stdio: ['ignore', 'inherit', 'inherit'] });
+  for (let i = 0; i < 50; i++) { try { if ((await fetch(`http://127.0.0.1:${port}/healthz`)).ok) break; } catch (e) {} await new Promise(r => setTimeout(r, 100)); }
+  const base = `http://127.0.0.1:${port}`;
+  const browser = await chromium.launch();
+  const errors = [];
+  const open = async (ctx) => {
+    const page = await ctx.newPage();
+    page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', e => errors.push('pageerror ' + e.message));
+    page.on('dialog', d => d.accept());
+    await page.goto(base + '/');
+    await page.waitForSelector('#boot', { state: 'hidden' });
+    return page;
+  };
+  try {
+    // wrong password is refused
+    const bad = await browser.newContext({ httpCredentials: { username: 'x', password: 'nope' } });
+    const bp = await bad.newPage(); const r = await bp.goto(base + '/'); ok('wrong password gets 401', r.status() === 401); await bad.close();
+
+    const ctx = await browser.newContext({ httpCredentials: { username: 'me', password: PW }, viewport: { width: 1100, height: 900 } });
+    const p = await open(ctx);
+    ok('empty vault shows first-run message', /Nothing here yet/.test(await p.textContent('#grid')));
+    ok('total is zero', /\$0/.test(await p.textContent('#total')));
+    ok('spot status shown', /Starting prices|Add your MetalCharts/.test(await p.textContent('#spstat')), await p.textContent('#spstat'));
+
+    // add a bullion item
+    await p.click('#addBtn'); await p.selectOption('#kind', 'bullion');
+    await p.fill('#name', '1 oz Silver Eagle'); await p.selectOption('#metal', 'silver'); await p.fill('#purity', '0.999'); await p.fill('#oz', '1'); await p.fill('#qty', '10'); await p.fill('#cost', '400');
+    await p.click('#save');
+    // a coin
+    await p.click('#addBtn'); await p.selectOption('#kind', 'coin'); await p.fill('#name', 'Peace'); await p.selectOption('#ctype', { label: 'Peace dollar' });
+    await p.fill('#year', '1923'); await p.fill('#mint', 'S'); await p.fill('#grade', 'MS63'); await p.fill('#value', '85'); await p.fill('#cqty', '2'); await p.fill('#cost', '150');
+    await p.click('#save');
+    // a note
+    await p.click('#addBtn'); await p.selectOption('#kind', 'note'); await p.fill('#name', '$5 Silver Certificate'); await p.fill('#series', 'Series 1899'); await p.fill('#grade', 'PMG 30'); await p.fill('#value', '140'); await p.fill('#cost', '95');
+    await p.click('#save');
+    await p.waitForTimeout(600);
+    ok('three sections rendered', (await p.locator('#grid section').count()) === 3);
+    // silver spot starts at 48: 10 oz x .999 x 48 = 479.52 ; coin max(85*? , melt) ; note 140
+    const total1 = await p.textContent('#total');
+    ok('total includes all three kinds', /\$\d/.test(total1) && !/\$0\b/.test(total1), total1);
+
+    // persisted on the server, not in the browser
+    const st = await (await ctx.request.get(base + '/api/state')).json();
+    ok('server holds 3 items', st.items.length === 3, JSON.stringify(st.items.length));
+    ok('browser storage holds no vault data', await p.evaluate(() => localStorage.getItem('vault') === null));
+    await p.reload(); await p.waitForSelector('#boot', { state: 'hidden' });
+    ok('items survive a reload', (await p.locator('.card').count()) === 3);
+    ok('total survives a reload', (await p.textContent('#total')) === total1);
+
+    // manual spot edit persists
+    await p.fill('input[data-m="silver"]', '60'); await p.keyboard.press('Tab'); await p.waitForTimeout(500);
+    const totalAfterSpot = await p.textContent('#total');
+    ok('total follows spot', totalAfterSpot !== total1, totalAfterSpot);
+    await p.reload(); await p.waitForSelector('#boot', { state: 'hidden' });
+    ok('typed spot persists', (await p.inputValue('input[data-m="silver"]')) === '60');
+
+    // second device sees changes
+    const ctx2 = await browser.newContext({ httpCredentials: { username: 'me', password: PW } });
+    const p2 = await open(ctx2);
+    ok('second device shows same items', (await p2.locator('.card').count()) === 3);
+    await p.click('#addBtn'); await p.selectOption('#kind', 'note'); await p.fill('#name', '$1 Silver Certificate'); await p.fill('#series', 'Series 1935'); await p.fill('#value', '12'); await p.fill('#cost', '8'); await p.click('#save');
+    await p.waitForTimeout(500);
+    await p2.evaluate(() => poll()); await p2.waitForTimeout(500);
+    ok('second device picks up the new item', (await p2.locator('.card').count()) === 4);
+
+    // edit entry and sell it
+    await p.locator('.card', { hasText: 'Peace dollar' }).locator('.open').click();
+    await p.click('[data-entry]'); await p.click('[data-edit]');
+    await p.fill('#cqty', '3'); await p.fill('#cost', '225'); await p.click('#save'); await p.waitForTimeout(400);
+    await p.click('[data-sell]'); await p.fill('#sqty', '1'); await p.fill('#sprice', '90'); await p.click('#sgo'); await p.waitForTimeout(400);
+    await p.click('#iclose');
+    ok('partial sale lands in Sold', /Sold/.test(await p.textContent('#sold')) && /1 sale/.test(await p.textContent('#sold')));
+    const st2 = await (await ctx.request.get(base + '/api/state')).json();
+    ok('server records the sale and the remainder', st2.items.filter(i => i.sold).length === 1 && st2.items.find(i => i.ctype === 'Peace dollar' && !i.sold).qty === 2);
+
+    // search and sort
+    await p.fill('#q', 'silver cert'); await p.waitForTimeout(200);
+    ok('search narrows the list', (await p.locator('.card').count()) === 2);
+    await p.fill('#q', '');
+
+    // picture upload from the pop-up
+    await p.locator('.card', { hasText: 'Peace dollar' }).locator('.open').click();
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+    fs.writeFileSync(path.join(data, 'pic.png'), png);
+    await p.setInputFiles('#picType', path.join(data, 'pic.png')); await p.waitForTimeout(800);
+    const st3 = await (await ctx.request.get(base + '/api/state')).json();
+    const tiUrl = Object.values(st3.typeImg)[0];
+    ok('picture stored on the server as a file', /^\/media\/[0-9a-f]{32}\.jpg$/.test(tiUrl || ''), JSON.stringify(st3.typeImg));
+    ok('picture file is served', tiUrl && (await ctx.request.get(base + tiUrl)).ok());
+    await p.click('#iclose');
+
+    // data dialog: spot provider with the sandbox having no network
+    await p.click('#dataBtn'); await p.waitForSelector('#spui .chips');
+    ok('provider choices listed', (await p.locator('#spui [data-spsel]').count()) === 5);
+    await p.click('[data-spsel="metalcharts"]'); await p.fill('#spKey', 'TESTKEY-ABC'); await p.fill('#spCap', '50'); await p.click('[data-spsave]');
+    await p.waitForFunction(() => /Saved/.test(document.getElementById('spmsg').textContent), null, { timeout: 15000 });
+    ok('saved key is never shown again', !(await p.content()).includes('TESTKEY-ABC'));
+    ok('key field says a key is saved', /Saved\. Paste a new key/.test(await p.getAttribute('#spKey', 'placeholder')));
+    ok('first fetch failure is reported in plain words', /failed|Could not reach/.test(await p.textContent('#spmsg')), await p.textContent('#spmsg'));
+    await p.click('[data-spsel="custom"]'); ok('custom feed form appears', (await p.locator('#cuUrl').count()) === 1);
+    await p.click('[data-spsel="manual"]'); await p.click('[data-spsave]'); await p.waitForTimeout(500);
+    // numista panel
+    ok('numista panel present', (await p.locator('[data-pol]').count()) >= 3);
+    await p.click('#numui [data-pol="licensed_only"]'); await p.waitForTimeout(300);
+    ok('images policy saved on server', (await (await ctx.request.get(base + '/api/state')).json()).settings.images_policy === 'licensed_only');
+    ok('updates panel offers a check', (await p.locator('[data-updcheck]').count()) === 1);
+    await p.click('#numui [data-pol="all"]');
+    await p.click('#dclose');
+
+    // numista link in the add form
+    await p.click('#addBtn'); await p.click('#nlook summary');
+    ok('numista search is disabled without a key', await p.isDisabled('#nsearch'));
+    await p.click('button[value="cancel"]');
+
+    // export and restore
+    const exp = await (await ctx.request.get(base + '/api/export')).json();
+    ok('export embeds pictures', JSON.stringify(exp).includes('data:image/'));
+    fs.writeFileSync(path.join(data, 'backup.json'), JSON.stringify(exp));
+    await p.click('[data-pin]', { timeout: 500 }).catch(() => {});
+    await p.click('#dataBtn');
+    await p.setInputFiles('#rfile', path.join(data, 'backup.json')); await p.waitForSelector('#rbtns:not([hidden])');
+    await p.click('#rsgo'); await p.waitForFunction(() => /Restored/.test(document.getElementById('rmsg').textContent));
+    ok('restore keeps the entries', (await p.locator('.card').count()) === 4);
+    await p.click('#dclose');
+
+    // service worker, manifest, icons
+    await p.waitForTimeout(500);
+    ok('service worker registered', await p.evaluate(async () => !!(await navigator.serviceWorker.getRegistration())));
+    const mf = await (await ctx.request.get(base + '/manifest.webmanifest')).json();
+    ok('manifest has name and icons', mf.short_name === 'Smith Vault' && mf.icons.length === 3);
+    for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) ok('icon ' + f, (await ctx.request.get(base + '/' + f)).ok());
+    const sw = await (await ctx.request.get(base + '/sw.js')).text();
+    ok('service worker carries the version', /^const VERSION = "0\.1\.0/.test(sw), sw.slice(0, 60));
+
+    // the version banner appears if the server reports a different version
+    await p.evaluate(() => { ver = 'old'; }); await p.evaluate(() => poll()); await p.waitForTimeout(300);
+    ok('new-version banner shows', await p.isVisible('#newver'));
+
+    // phone layout screenshot
+    const m = await browser.newContext({ httpCredentials: { username: 'me', password: PW }, viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    const mp = await open(m); await mp.waitForTimeout(400);
+    await mp.screenshot({ path: path.join(os.tmpdir(), 'sv-mobile.png'), fullPage: false });
+    ok('no horizontal scroll on a phone', await mp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    const csp = errors.filter(e => /Content Security Policy|Refused to/.test(e));
+    ok('no CSP violations', csp.length === 0, csp.join(' | '));
+    const other = errors.filter(e => !/Content Security Policy|Refused to|fonts\.g|net::ERR|Failed to load resource/.test(e));
+    ok('no script errors', other.length === 0, other.join(' | '));
+  } catch (e) { fails++; console.log('FAIL crashed: ' + e.stack); }
+  await browser.close(); srv.kill('SIGTERM'); fs.rmSync(data, { recursive: true, force: true });
+  console.log(fails ? `\n${fails} FAILED` : '\nALL PASSED'); process.exit(fails ? 1 : 0);
+})();
