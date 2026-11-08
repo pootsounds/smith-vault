@@ -296,14 +296,13 @@ function doRemove(){
 function addLike(id){
   const i=items.find(x=>x.id==id);if(!i)return;
   newForm();$('kind').value=i.kind;toggle();
-  $('name').value=i.name||'';$('cost').value=i.cost||0;
-  if(i.kind==='bullion'){$('metal').value=i.metal;$('purity').value=i.purity;$('oz').value=i.oz;$('qty').value=i.qty||1;$('sbuy').value=i.sbuy||''}
-  else if(i.kind==='coin'){$('ctype').value=i.ctype;$('aswx').value=i.ctype==='Other silver coin'?(i.asw||''):'';$('cqty').value=i.qty||1;$('year').value=i.year||'';$('mint').value=i.mint||'';$('grade').value=i.grade||'';$('value').value=i.value||0;$('follow').checked=!!i.follow}
+  $('name').value=i.name||'';$('cost').value=0;
+  if(i.kind==='bullion'){$('metal').value=i.metal;$('purity').value=i.purity;$('oz').value=i.oz;$('qty').value=i.qty||1;$('sbuy').value=''}
+  else if(i.kind==='coin'){$('ctype').value=i.ctype;$('aswx').value=i.ctype==='Other silver coin'?(i.asw||''):'';$('cqty').value=i.qty||1;$('year').value='';$('mint').value=i.mint||'';$('grade').value=i.grade||'';$('value').value=i.value||0;$('follow').checked=!!i.follow}
   else{$('series').value=i.series||'';$('grade').value=i.grade||'';$('value').value=i.value||0}
-  if(i.kind!=='coin')$('year').value=i.year||i.nyear||'';
-  $('ngrade').value=ngr(i);$('nman').value=i.nman||'';$('pdate').value=i.date||'';$('dealer').value=i.dealer||'';$('cert').value=i.cert||'';$('loc').value=i.loc||'';$('fnotes').value=i.notes||'';
-  $('more').open=!!(i.date||i.dealer||i.cert||i.loc||i.notes||i.sbuy);
-  if(i.nid){formNid=i.nid;formNtitle=i.name||'';drawNumistaForm();$('nlook').open=true;$('ngrade').value=ngr(i);$('nman').value=i.nman||''}
+  $('ngrade').value=ngr(i);$('nman').value='';$('pdate').value='';$('dealer').value='';$('cert').value='';$('loc').value='';$('fnotes').value='';
+  $('more').open=false;
+  if(i.nid){formNid=i.nid;formNtitle=i.name||'';drawNumistaForm();$('nlook').open=true;$('ngrade').value=ngr(i);$('nman').value=''}
   $('nyr').value=$('year').value;fill();$('dtitle').textContent='Add another';$('dlg').showModal();
   const first=$('year');first.focus();
 }
