@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="512" y2="512"><stop offset="0" stop-color="#f3d77a"/><stop offset="1" stop-color="#9a7320"/></linearGradient></defs>
+<rect width="512" height="512" fill="#141318"/>
+<g fill="none" stroke="url(#g)">
+<circle cx="256" cy="256" r="206.98" stroke-width="16.13"/>
+<circle cx="256" cy="256" r="172.03" stroke-width="4.73"/>
+<circle cx="256" cy="256" r="107.52" stroke-width="8.6"/>
+<line x1="395.65" y1="274.38" x2="412.7" y2="276.63" stroke-width="7.31"/>
+<line x1="386.13" y1="309.9" x2="395.07" y2="313.6" stroke-width="4.3"/>
+<line x1="367.74" y1="341.74" x2="381.39" y2="352.22" stroke-width="7.31"/>
+<line x1="341.74" y1="367.74" x2="347.64" y2="375.42" stroke-width="4.3"/>
+<line x1="309.9" y1="386.13" x2="316.48" y2="402.02" stroke-width="7.31"/>
+<line x1="274.38" y1="395.65" x2="275.65" y2="405.24" stroke-width="4.3"/>
+<line x1="237.62" y1="395.65" x2="235.37" y2="412.7" stroke-width="7.31"/>
+<line x1="202.1" y1="386.13" x2="198.4" y2="395.07" stroke-width="4.3"/>
+<line x1="170.26" y1="367.74" x2="159.78" y2="381.39" stroke-width="7.31"/>
+<line x1="144.26" y1="341.74" x2="136.58" y2="347.64" stroke-width="4.3"/>
+<line x1="125.87" y1="309.9" x2="109.98" y2="316.48" stroke-width="7.31"/>
+<line x1="116.35" y1="274.38" x2="106.76" y2="275.65" stroke-width="4.3"/>
+<line x1="116.35" y1="237.62" x2="99.3" y2="235.37" stroke-width="7.31"/>
+<line x1="125.87" y1="202.1" x2="116.93" y2="198.4" stroke-width="4.3"/>
+<line x1="144.26" y1="170.26" x2="130.61" y2="159.78" stroke-width="7.31"/>
+<line x1="170.26" y1="144.26" x2="164.36" y2="136.58" stroke-width="4.3"/>
+<line x1="202.1" y1="125.87" x2="195.52" y2="109.98" stroke-width="7.31"/>
+<line x1="237.62" y1="116.35" x2="236.35" y2="106.76" stroke-width="4.3"/>
+<line x1="274.38" y1="116.35" x2="276.63" y2="99.3" stroke-width="7.31"/>
+<line x1="309.9" y1="125.87" x2="313.6" y2="116.93" stroke-width="4.3"/>
+<line x1="341.74" y1="144.26" x2="352.22" y2="130.61" stroke-width="7.31"/>
+<line x1="367.74" y1="170.26" x2="375.42" y2="164.36" stroke-width="4.3"/>
+<line x1="386.13" y1="202.1" x2="402.02" y2="195.52" stroke-width="7.31"/>
+<line x1="395.65" y1="237.62" x2="405.24" y2="236.35" stroke-width="4.3"/>
+<line x1="274.62" y1="266.75" x2="360.29" y2="316.21" stroke-width="12.47"/>
+<line x1="256" y1="277.5" x2="256" y2="376.42" stroke-width="12.47"/>
+<line x1="237.38" y1="266.75" x2="151.71" y2="316.21" stroke-width="12.47"/>
+<line x1="237.38" y1="245.25" x2="151.71" y2="195.79" stroke-width="12.47"/>
+<line x1="256" y1="234.5" x2="256" y2="135.58" stroke-width="12.47"/>
+<line x1="274.62" y1="245.25" x2="360.29" y2="195.79" stroke-width="12.47"/>
+</g><g fill="url(#g)">
+<circle cx="435.67" cy="304.14" r="6.02"/>
+<circle cx="387.53" cy="387.53" r="6.02"/>
+<circle cx="304.14" cy="435.67" r="6.02"/>
+<circle cx="207.86" cy="435.67" r="6.02"/>
+<circle cx="124.47" cy="387.53" r="6.02"/>
+<circle cx="76.33" cy="304.14" r="6.02"/>
+<circle cx="76.33" cy="207.86" r="6.02"/>
+<circle cx="124.47" cy="124.47" r="6.02"/>
+<circle cx="207.86" cy="76.33" r="6.02"/>
+<circle cx="304.14" cy="76.33" r="6.02"/>
+<circle cx="387.53" cy="124.47" r="6.02"/>
+<circle cx="435.67" cy="207.86" r="6.02"/>
+<circle cx="371.46" cy="322.66" r="12.9"/>
+<circle cx="256" cy="389.32" r="12.9"/>
+<circle cx="140.54" cy="322.66" r="12.9"/>
+<circle cx="140.54" cy="189.34" r="12.9"/>
+<circle cx="256" cy="122.68" r="12.9"/>
+<circle cx="371.46" cy="189.34" r="12.9"/>
+<circle cx="256" cy="256" r="40.86"/>
+<circle cx="256" cy="256" r="16.13" fill="#141318"/>
+<circle cx="256" cy="256" r="7.53"/></g></svg>

@@ -106,3 +106,7 @@ VAULT_PORT=8000 DATA_DIR=/tmp/sv python3 -m smith_vault
 ```
 
 See `CLAUDE.md` for how the code is organized and the rules for changing it.
+
+## App icon
+
+The icon is a gold bank-vault door. `branding/` holds it as SVG, ICO and PNG (512 and 1024 px) for use anywhere else. `python3 tools/make_icons.py` redraws every size (needs Pillow).

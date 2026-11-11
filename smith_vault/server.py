@@ -24,7 +24,7 @@ class HttpError(Exception):
 
 
 PUBLIC = {"/signin.html", "/signin.js", "/brand.js", "/style.css", "/manifest.webmanifest", "/sw.js", "/icon-192.png",
-          "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png"}
+          "/icon-512.png", "/icon-maskable-512.png", "/apple-touch-icon.png", "/icon.svg", "/favicon.ico"}
 PUBLIC_API = {("GET", "/api/auth"), ("POST", "/api/login"), ("POST", "/api/setup")}
 _fails = {}
 
