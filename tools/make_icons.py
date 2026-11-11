@@ -1,6 +1,6 @@
-"""Draws the app icons (a gold SV monogram in a ring on charcoal). Needs Pillow.
+"""Draws the app icons (a gold bank-vault door with a hand wheel on charcoal, no letters). Needs Pillow.
 Run:  python3 tools/make_icons.py   (writes into smith_vault/static)"""
-import os
+import math, os
 from PIL import Image, ImageDraw, ImageFont
 
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "smith_vault", "static")
@@ -23,12 +23,35 @@ def icon(size, margin):
     img = Image.new("RGB", (S, S), BG)
     mask = Image.new("L", (S, S), 0)
     d = ImageDraw.Draw(mask)
-    m = int(S * margin)
-    ring = max(2, S // 60)
-    d.ellipse([m, m, S - m, S - m], outline=255, width=ring)
-    d.ellipse([m + 3 * ring, m + 3 * ring, S - m - 3 * ring, S - m - 3 * ring], outline=255, width=max(1, ring // 3))
-    font = next((ImageFont.truetype(f, int((S - 2 * m) * 0.46)) for f in FONTS if os.path.exists(f)), ImageFont.load_default())
-    d.text((S / 2, S / 2), "SV", font=font, fill=255, anchor="mm")
+    c = S / 2
+    R = (S - 2 * S * margin) / 2
+
+    def circle(r, fill=None, width=0):
+        box = [c - r, c - r, c + r, c + r]
+        d.ellipse(box, fill=fill, outline=255 if width else None, width=max(1, int(width)))
+
+    def at(r, deg):
+        a = math.radians(deg)
+        return c + r * math.cos(a), c + r * math.sin(a)
+
+    circle(R, width=.075 * R)                               # door bezel
+    for k in range(12):                                      # bolts around the bezel
+        x, y = at(.865 * R, k * 30 + 15)
+        d.ellipse([x - .028 * R, y - .028 * R, x + .028 * R, y + .028 * R], fill=255)
+    circle(.80 * R, width=.022 * R)                          # inner ring
+    for k in range(24):                                      # dial marks
+        a = k * 15
+        long = k % 2 == 0
+        d.line([at(.655 * R, a), at((.735 if long else .70) * R, a)], fill=255, width=max(1, int((.034 if long else .02) * R)))
+    circle(.50 * R, width=.04 * R)                           # hand wheel rim
+    for k in range(6):                                       # spokes and knobs
+        a = k * 60 + 30
+        d.line([at(.1 * R, a), at(.56 * R, a)], fill=255, width=int(.058 * R))
+        x, y = at(.62 * R, a)
+        d.ellipse([x - .06 * R, y - .06 * R, x + .06 * R, y + .06 * R], fill=255)
+    circle(.19 * R, fill=255)                                # hub
+    circle(.075 * R, fill=0)
+    circle(.035 * R, fill=255)
     img.paste(gold_gradient(S), (0, 0), mask)
     return img.resize((size, size), Image.LANCZOS)
 
