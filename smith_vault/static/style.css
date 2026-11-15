@@ -296,3 +296,34 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 [data-art=mark] .stkcard .art.logo{opacity:.24;filter:none}
 [data-art=medal] .stkcard .art.logo{opacity:.65}
 [data-art=fade] .stkcard .art.logo{opacity:.5}
+
+/* The mascot. It lives in the page itself (so it scrolls with what it stands on) and never takes a tap. */
+#mascot{position:absolute;left:0;top:0;width:0;height:0;z-index:30;pointer-events:none}
+#mascot[hidden]{display:none}
+.mc-actor{position:absolute;left:0;top:0;width:52px;height:62px;pointer-events:none;will-change:transform}
+.mc-flip{width:100%;height:100%;transform:scaleX(var(--dir,1));transform-origin:50% 100%}
+.mc-sprite{width:100%;height:100%;transform-origin:50% 100%;animation:mcbreath 3.2s ease-in-out infinite;filter:drop-shadow(0 2px 3px #0008)}
+.mc-sprite svg{width:100%;height:100%;display:block;overflow:visible}
+.mc-sprite.pop{animation:mcpop .7s cubic-bezier(.3,1.6,.5,1) 1,mcbreath 3.2s ease-in-out .7s infinite}
+.mc-say{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(calc(-50% + var(--sx,0px)));width:max-content;max-width:190px;padding:6px 10px;border:1px solid var(--gold);border-radius:10px;background:var(--panel);color:var(--text);font:600 12.5px/1.3 var(--sans);box-shadow:0 4px 14px #0007;opacity:0;transition:opacity .2s;text-align:center}
+.mc-say.on{opacity:1}
+.mc-say::after{content:"";position:absolute;top:100%;left:calc(50% - var(--sx,0px));width:8px;height:8px;margin:-5px 0 0 -4px;background:var(--panel);border:solid var(--gold);border-width:0 1px 1px 0;transform:rotate(45deg)}
+.ft{transform-box:fill-box;transform-origin:50% 0}
+.walking .ft.l{animation:mcstep .26s ease-in-out infinite alternate}.walking .ft.r{animation:mcstep .26s ease-in-out infinite alternate-reverse}
+.walking .mc-sprite{animation:mcbob .26s ease-in-out infinite alternate}
+.hopping .mc-sprite{animation:none}
+.r-big .mc-sprite{animation:mcjump .5s ease-out 3}
+.r-happy .mc-sprite{animation:mcwiggle .5s ease-in-out 2}
+.r-neutral .mc-sprite{animation:mcsway 1.2s ease-in-out 1}
+.r-worried .mc-sprite{animation:mcshake .12s linear 8}
+@keyframes mcbreath{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.035)}}
+@keyframes mcpop{0%{opacity:0;transform:translateY(-40px) scale(.6)}100%{opacity:1;transform:none}}
+@keyframes mcstep{from{transform:translateY(-3px)}to{transform:translateY(2px)}}
+@keyframes mcbob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+@keyframes mcjump{0%,100%{transform:translateY(0)}45%{transform:translateY(-14px)}}
+@keyframes mcwiggle{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+@keyframes mcsway{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg)}}
+@keyframes mcshake{0%,100%{transform:translateX(0)}50%{transform:translateX(-2px)}}
+@media (prefers-reduced-motion:reduce){.mc-sprite,.walking .mc-sprite,.walking .ft,.r-big .mc-sprite,.r-happy .mc-sprite,.r-neutral .mc-sprite,.r-worried .mc-sprite{animation:none!important}.mc-say{transition:none}}
+.chips .mcav{display:block;width:52px;height:62px;margin-bottom:4px}.chips .mcav svg{width:100%;height:100%;display:block}
+.chips .mcoff{display:flex;align-items:center;min-height:62px}

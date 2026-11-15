@@ -127,6 +127,27 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('vault total includes private stock', Math.abs(vaultAfter - vaultBefore - 4000) <= 1, vaultBefore + ' ' + vaultAfter);
     const parts = num(await p.textContent('#pmet')) + num(await p.textContent('#pnum')) + num(await p.textContent('#pstk'));
     ok('the three subtotals add up to the vault total', Math.abs(parts - vaultAfter) <= 2, parts + ' ' + vaultAfter);
+    // the mascot: reacts to multiples, never shows dollars, walks to things, can be changed and switched off
+    ok('mascot moods follow the multiple', await p.evaluate(() => [2.3, 1.2, 1, 0.9].map(mascotMood).join()) === 'big,happy,neutral,worried');
+    const lk = await p.evaluate(() => mascotLook(document.querySelector('#stk .stkcard')));
+    ok('mascot is pleased with a stock worth more than was paid', lk.mood === 'happy' && /up 33%/.test(lk.core) && !/\$/.test(lk.core), JSON.stringify(lk));
+    const lv = await p.evaluate(() => mascotLook(document.querySelector('.hero')));
+    ok('mascot talks about the whole vault without dollars', !!lv.core && !/\$/.test(lv.core), JSON.stringify(lv));
+    await p.evaluate(() => { priv = true }); const lp = await p.evaluate(() => mascotLook(document.querySelector('#stk .stkcard'))); await p.evaluate(() => { priv = false });
+    ok('mascot is neutral and silent while amounts are hidden', lp.mood === 'neutral' && !lp.core, JSON.stringify(lp));
+    await p.evaluate(() => window.scrollTo(0, 0));
+    const s1 = await p.evaluate(() => Mascot.step()), s2 = await p.evaluate(() => Mascot.step());
+    ok('mascot appears on the page and moves to another spot', !!s1 && !!s2 && await p.isVisible('#mascot .mc-actor') && (s1.x !== s2.x || s1.y !== s2.y), JSON.stringify([s1, s2]));
+    await p.waitForTimeout(300); await p.screenshot({ path: path.join(os.tmpdir(), 'sv-mascot.png') });
+    ok('mascot stays inside the page width', await p.evaluate(() => { const r = document.querySelector('#mascot .mc-actor').getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth + 1 }));
+    ok('mascot never takes a click', await p.$eval('#mascot .mc-actor', e => getComputedStyle(e).pointerEvents === 'none'));
+    for (const id of ['teller', 'owl', 'burro', 'nugget']) {
+      await p.evaluate(i => { mcid = i; applyFont() }, id);
+      ok('mascot ' + id + ' draws with all four moods', await p.evaluate(i => Mascot.moods.every(m => /<svg/.test(Mascot.art(i, m))), id));
+    }
+    await p.evaluate(() => { mcid = 'off'; applyFont() }); await p.waitForTimeout(100);
+    ok('mascot can be switched off', await p.evaluate(() => !Mascot.state().shown && (!document.getElementById('mascot') || document.getElementById('mascot').hidden)));
+    await p.evaluate(() => { mcid = 'nugget'; applyFont() });
     await p.click('[data-k]'); await p.fill('#kprice', '45'); await p.click('#kgo'); await p.waitForTimeout(500);
     const stK = await (await ctx.request.get(base + '/api/state')).json();
     const bank = stK.items.find(i => i.kind === 'stock');
