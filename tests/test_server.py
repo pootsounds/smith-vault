@@ -456,6 +456,18 @@ class NumistaApi(Base):
         self.assertEqual((ok["w"], ok["h"]), (400, 200))
         self.assertNotIn("w", sanitize.clean_nimg({"file": "numista-5-obv.jpg", "w": -1, "h": "x"}))
 
+    def test_private_stock_is_kept_and_cleaned(self):
+        st = {"id": 1700000009999, "kind": "stock", "name": "First Community Bank", "shares": 120, "value": 42.5,
+              "vdate": "2026-06-30", "vsrc": "book", "cost": 3000,
+              "vhist": [{"d": "2025-06-30", "p": 40}, {"d": "bad", "p": 1}, {"d": "2024-06-30", "p": -3}, "x"]}
+        self.assertEqual(self.e.req("POST", "/api/sync", {"upsert": [st]})[0], 200)
+        s, state, *_ = self.e.req("GET", "/api/state")
+        it = next(x for x in state["items"] if x["id"] == st["id"])
+        self.assertEqual((it["kind"], it["shares"], it["value"], it["vdate"], it["vsrc"]), ("stock", 120, 42.5, "2026-06-30", "book"))
+        self.assertEqual(it["vhist"], [{"d": "2025-06-30", "p": 40}])
+        bad = sanitize.item(dict(st, vsrc="rumor", shares=-5, value="x"), set())
+        self.assertEqual((bad["vsrc"], bad["shares"], bad["value"]), ("own", 0, 0))
+
     def test_unknown_numista_number_says_so(self):
         self.e.req("PUT", "/api/settings", {"numista_key": "NKEY"})
         s, g, *_ = self.e.req("GET", "/api/numista/type?id=404")

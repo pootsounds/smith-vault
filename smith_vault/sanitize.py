@@ -6,7 +6,8 @@ from urllib.parse import urlparse
 
 from . import media
 
-KINDS = ("bullion", "coin", "note")
+KINDS = ("bullion", "coin", "note", "stock")
+STOCK_SRC = ("sale", "book", "appraisal", "own")
 METALS = ("gold", "silver", "platinum", "palladium")
 MAX_ID = 2 ** 53
 YMD = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -88,6 +89,13 @@ def item(r, taken, now_ms=None, img_fn=media.normalize):
     if k == "bullion":
         it.update(metal=r["metal"], purity=min(1.0, max(0.0, num(r.get("purity"), .999))),
                   oz=max(0.0, num(r.get("oz"))), sbuy=max(0.0, num(r.get("sbuy"))))
+    elif k == "stock":                                    # private shares: the owner's own price, never looked up
+        hist = []
+        for h in (r.get("vhist") if isinstance(r.get("vhist"), list) else [])[-60:]:
+            if isinstance(h, dict) and ymd(h.get("d")) and 0 <= num(h.get("p"), -1) < 1e9:
+                hist.append({"d": ymd(h["d"]), "p": round(num(h["p"]), 4)})
+        it.update(shares=min(1e9, max(0.0, num(r.get("shares")))), value=min(1e9, max(0.0, num(r.get("value")))),
+                  vdate=ymd(r.get("vdate")), vsrc=r.get("vsrc") if r.get("vsrc") in STOCK_SRC else "own", vhist=hist)
     else:
         it.update(series=txt(r.get("series")), grade=txt(r.get("grade"), 40), value=max(0.0, num(r.get("value"))))
         if k == "coin":

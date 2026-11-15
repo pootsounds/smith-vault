@@ -30,11 +30,12 @@
     <div class="legend" id="legend"></div>
     <div class="gch" id="gch"></div>
   </section>
+  <section class="stk" id="stk" aria-label="Private stock"></section>
   <div class="tabs" id="tabs"></div>
   <div class="finder"><input id="q" type="search" placeholder="Search name, year, mint, grade, dealer" aria-label="Search your vault" autocomplete="off"><select id="sort" aria-label="Sort"><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="loss">Biggest loss</option><option value="name">Name, A to Z</option><option value="recent">Recently added</option></select></div>
   <div id="grid"></div>
   <div class="sold" id="sold"></div>
-  <p class="note">Bullion is valued at the spot prices above. A coin is worth the higher of your own grade price or its silver melt value. Paper currency is worth the value you enter. Your vault is stored on your own server.</p>
+  <p class="note">Bullion is valued at the spot prices above. A coin is worth the higher of your own grade price or its silver melt value. Paper currency is worth the value you enter. Private stock is worth your shares times the price you enter, and is totaled on its own. Your vault is stored on your own server.</p>
 </div>
 
 <dialog id="ldlg" class="wide">
@@ -69,6 +70,28 @@
   <label>Total received (USD) <input id="sprice" type="number" step="0.01" min="0"></label>
   <p class="note" id="shint" role="status" style="margin:8px 0 0"></p>
   <div class="actions"><button id="scancel" type="button">Cancel</button><button id="sgo" type="button" class="go">Record sale</button></div>
+</dialog>
+
+<dialog id="kdlg">
+  <h2 id="ktitle">Add private stock</h2>
+  <p class="note" style="margin:0 0 6px">Shares that are not traded publicly. You enter the price yourself, and it stays until you change it.</p>
+  <label>Company <input id="kname" placeholder="First Community Bank" autocomplete="off"></label>
+  <div class="two">
+    <label>Shares <input id="kshares" type="number" step="any" min="0" autocomplete="off"></label>
+    <label>Price per share (USD) <input id="kprice" type="number" step="0.01" min="0" autocomplete="off"></label>
+  </div>
+  <div class="two">
+    <label>Price as of <input id="kvdate" type="date"></label>
+    <label>Price is based on <select id="kvsrc"><option value="sale">Last known sale</option><option value="book">Book value per share</option><option value="appraisal">Formal appraisal</option><option value="own">My own estimate</option></select></label>
+  </div>
+  <div class="two">
+    <label>Total paid (USD) <input id="kcost" type="number" step="0.01" min="0" value="0" autocomplete="off"></label>
+    <label>Date bought <input id="kdate" type="date"></label>
+  </div>
+  <label>Notes <input id="knotes" autocomplete="off"></label>
+  <div id="khist"></div>
+  <p class="note errmsg" id="kmsg" role="status" style="margin:8px 0 0"></p>
+  <div class="actions"><button id="kdel" type="button" class="danger" hidden>Remove</button><button id="kcancel" type="button">Cancel</button><button id="kgo" type="button" class="go">Save</button></div>
 </dialog>
 
 <dialog id="ddlg" class="wide">

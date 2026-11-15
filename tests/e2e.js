@@ -117,6 +117,20 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     const stT = await (await ctx.request.get(base + '/api/state')).json();
     const sc = stT.items.find(i => /\$1 Silver Certificate/.test(i.name));
     ok('item switched type and dropped the old type fields', !!sc && sc.kind === 'bullion' && sc.metal === 'silver' && !('series' in sc) && !('value' in sc), JSON.stringify(sc));
+    // private stock: its own total, an overall total, and the vault total stays the same
+    const vaultBefore = await p.textContent('#total');
+    await p.click('#kadd'); await p.fill('#kname', 'First Community Bank'); await p.fill('#kshares', '100'); await p.fill('#kprice', '40');
+    await p.fill('#kcost', '3000'); await p.click('#kgo'); await p.waitForTimeout(500);
+    ok('private stock has its own total', (await p.textContent('#stktot')).replace(/\D/g, '') === '4000');
+    ok('vault total leaves private stock out', (await p.textContent('#total')) === vaultBefore);
+    const vNum = +vaultBefore.replace(/\D/g, ''), ovr = +(await p.textContent('#overall')).replace(/\D/g, '');
+    ok('overall total is vault plus stock', Math.abs(ovr - (vNum + 4000)) <= 1, vNum + ' ' + ovr);
+    await p.click('[data-k]'); await p.fill('#kprice', '45'); await p.click('#kgo'); await p.waitForTimeout(500);
+    const stK = await (await ctx.request.get(base + '/api/state')).json();
+    const bank = stK.items.find(i => i.kind === 'stock');
+    ok('changing the price keeps the old one in history', bank && bank.value === 45 && bank.vhist.length === 1 && bank.vhist[0].p === 40, JSON.stringify(bank));
+    await p.click('[data-k]'); await p.click('#kdel'); await p.fill('#rtype', 'remove'); await p.click('#rgo'); await p.waitForTimeout(400);
+    ok('private stock can be removed', !(await p.$('[data-k]')));
     ok('partial sale lands in Sold', /Sold/.test(await p.textContent('#sold')) && /1 sale/.test(await p.textContent('#sold')));
     const st2 = await (await ctx.request.get(base + '/api/state')).json();
     ok('server records the sale and the remainder', st2.items.filter(i => i.sold).length === 1 && st2.items.find(i => i.ctype === 'Peace dollar' && !i.sold).qty === 2);

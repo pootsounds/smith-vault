@@ -234,3 +234,28 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 [data-art=corner] .art.tall{height:190px;width:calc(190px * var(--ar,.64));right:calc(-95px * var(--ar,.64));bottom:-95px;border-radius:12px}
 [data-art=mark] .art.tall{height:260px;width:calc(260px * var(--ar,.64));right:-40px;border-radius:16px}
 [data-art=medal] .art.tall{height:92px;width:calc(92px * var(--ar,.64));bottom:34px;border-radius:9px;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
+
+/* private stock: its own total, and an overall total with the vault */
+.stk{padding:22px 0 24px;border-bottom:1px solid var(--line)}
+.stk .ovr{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 28px;margin-bottom:18px}
+.stk .ovr small{display:block;color:var(--mute);font-size:13px}
+.stk .ovr b{font:600 22px var(--num);font-variant-numeric:var(--numv)}
+.stk .ovr .big b{font-size:30px;color:var(--gold)}
+.stk .ovr .op{color:var(--mute);font-size:20px;align-self:flex-end;padding-bottom:2px}
+.stk .sh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
+.stk .sh h2{font:600 15px var(--serif);letter-spacing:.04em;margin:0}
+.stk .sh button{padding:7px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font:14px var(--sans);cursor:pointer}
+.stk .sh button:hover{border-color:var(--gold2)}
+.stk .srow{display:grid;grid-template-columns:1fr auto;gap:2px 16px;width:100%;text-align:left;padding:12px 14px;margin-top:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font:14px var(--sans);cursor:pointer}
+.stk .srow:hover{border-color:var(--gold2)}
+.stk .srow b{font:600 16px var(--sans)}
+.stk .srow .v{font:600 17px var(--num);font-variant-numeric:var(--numv);text-align:right}
+.stk .srow small{color:var(--mute);font-size:12.5px}
+.stk .srow .r{text-align:right}
+.stk .old{color:var(--gold)}
+.stk .none{color:var(--mute);font-size:13.5px;margin:0}
+#khist{margin-top:12px;font-size:13px;color:var(--mute)}
+#khist table{width:100%;border-collapse:collapse;margin-top:4px}
+#khist td{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+#khist td:last-child{text-align:right;color:var(--text)}
+.stk .srow small.up{color:var(--up)}.stk .srow small.down{color:var(--down)}

@@ -96,7 +96,8 @@ async function spRefreshNow(){spMsg='Fetching…';renderSpotStatus();
   try{const r=await api('POST','/api/spot/refresh');setSpot(r);spMsg=r.refreshed===false?r.reason:''}catch(e){spMsg=e.message}render()}
 const nimgUrl=i=>{const n=i&&i.nimg;if(!n||!n.file)return null;const p=settings.images_policy;if(p==='off'||(p==='licensed_only'&&!n.lic_name))return null;return '/media/'+n.file};
 const bucket=i=>i.kind==='bullion'?i.metal:'paper';
-const held=()=>items.filter(i=>!i.sold);
+const held=()=>items.filter(i=>!i.sold&&i.kind!=='stock');     // the vault: metals, coins and paper
+const stocks=()=>items.filter(i=>i.kind==='stock');           // private stock is listed and totaled on its own
 const sdesc=i=>i.kind==='coin'?((i.year?i.year+(i.mint?'-'+i.mint:''):i.series)||''):(i.series||'');
 const fmtYmd=s=>{const p=String(s||'').split('-').map(Number);return p.length===3&&p[0]?new Date(p[0],p[1]-1,p[2]).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'}):''};
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -108,7 +109,7 @@ const NGR={unc:'Uncirculated',au:'About uncirculated',xf:'Extremely fine',vf:'Ve
 const ngr=i=>NGR[i.ngrade]?i.ngrade:'unc';
 const ncp=i=>{if(!i.nid)return null;if(+i.nman>0)return +i.nman;const n=i.nprice;if(!n)return null;const g=ngr(i),v=n.prices&&n.prices[g]!=null?n.prices[g]:(g==='unc'&&!n.prices?n.unc:null);return v!=null?v:null};
 const nsrc=i=>+i.nman>0?'Your own price':ncp(i)!=null?'Numista '+NGR[ngr(i)].toLowerCase()+' price':'';
-const val=i=>ncp(i)!=null?ncp(i)*(i.qty||1):i.kind==='bullion'?i.oz*i.purity*i.qty*spot[i.metal]:i.kind==='coin'?Math.max(unit(i),(i.asw||0)*spot.silver)*(i.qty||1):(i.value||0)*(i.qty||1);
+const val=i=>i.kind==='stock'?(+i.shares||0)*(+i.value||0):ncp(i)!=null?ncp(i)*(i.qty||1):i.kind==='bullion'?i.oz*i.purity*i.qty*spot[i.metal]:i.kind==='coin'?Math.max(unit(i),(i.asw||0)*spot.silver)*(i.qty||1):(i.value||0)*(i.qty||1);
 
 function render(){
   renderSpotStatus();
@@ -136,7 +137,7 @@ function render(){
   }).join('')+(()=>{const d=gtot,s=d>=0?'g':'l';return `<div class="glr tot" role="img" aria-label="Total vault: ${d>=0?'gain':'loss'} of ${usd(Math.abs(d))}"><span class="nm">Total vault</span><div class="glt">${Math.round(d)===0?'':`<i class="glb ${s}" style="width:${Math.abs(d)/mx*50}%"></i>`}</div><span class="amt ${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div>`})()+`<div class="glax" aria-hidden="true"><span></span><span><span>Loss</span><span>Gain</span></span><span></span></div>`;
   const opts=[['all','All'],['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['paper','Numismatic']];
   $('tabs').innerHTML=opts.map(o=>`<button aria-pressed="${tab===o[0]}" data-t="${o[0]}">${o[1]}</button>`).join('')+`<button id="gpBtn" style="margin-left:auto">Grade prices</button><button class="add" id="addBtn" style="margin-left:0">Add item</button>`;
-  renderGrid();renderSold();drawPriv();
+  renderStock(tot);renderGrid();renderSold();drawPriv();
 }
 const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYEOFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a14 14 0 0 1-3 3.8M6.5 7.6A14 14 0 0 0 2.5 12c1 2 4.5 6 9.5 6 1.5 0 2.8-.4 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
@@ -284,6 +285,7 @@ function clearPicture(kind){
 function askRemove(id){
   const it=items.find(x=>x.id==id);if(!it)return;
   rmId=it.id;
+  if(it.kind==='stock'){$('rwhat').textContent=it.name+', '+shr(it.shares)+' shares, worth '+usd2(val(it))+'.';$('rtype').value='';$('rgo').disabled=true;$('rdlg').showModal();$('rtype').focus();return}
   $('rwhat').textContent=[it.name,sdesc(it),it.grade].filter(Boolean).join(', ')+', quantity '+(it.qty||1)+(it.sold?', sold for '+usd2(it.sold.price):', worth '+usd2(val(it)))+'.';
   $('rtype').value='';$('rgo').disabled=true;$('rdlg').showModal();$('rtype').focus();
 }
@@ -519,7 +521,7 @@ function csvCell(v){let s=v==null?'':String(v);if(typeof v==='string'&&/^[=+\-@\
 function buildCsv(){
   const head=['Status','Type','Name','Metal','Purity','Troy oz each','Quantity','Year','Mint','Series','Grade','Cert number','Date bought','Bought from','Stored','Notes','Paid total','Value now','Gain or loss','Sold date','Sold for'];
   const rows=items.map(i=>{const sold=!!i.sold,paid=+i.cost||0;
-    return [sold?'Sold':'Held',i.kind==='note'?'Paper currency':i.kind==='coin'?'Coin':'Bullion',i.name,i.metal||(i.kind==='coin'&&i.asw?'silver':''),i.purity||'',i.oz||'',i.qty||1,i.year||'',i.mint||'',i.series||'',i.grade||'',i.cert||'',i.date||'',i.dealer||'',i.loc||'',i.notes||'',paid,sold?'':r2(val(i)),sold?r2(i.sold.price-paid):r2(val(i)-paid),sold?i.sold.date:'',sold?i.sold.price:''].map(csvCell).join(',')});
+    return [sold?'Sold':'Held',i.kind==='stock'?'Private stock':i.kind==='note'?'Paper currency':i.kind==='coin'?'Coin':'Bullion',i.name,i.metal||(i.kind==='coin'&&i.asw?'silver':''),i.purity||'',i.oz||'',i.kind==='stock'?(+i.shares||0):(i.qty||1),i.year||'',i.mint||'',i.series||'',i.grade||'',i.cert||'',i.date||'',i.dealer||'',i.loc||'',i.notes||'',paid,sold?'':r2(val(i)),sold?r2(i.sold.price-paid):r2(val(i)-paid),sold?i.sold.date:'',sold?i.sold.price:''].map(csvCell).join(',')});
   return '﻿'+[head.join(','),...rows].join('\r\n');
 }
 async function exportData(kind){
@@ -532,7 +534,7 @@ async function exportData(kind){
 }
 function sanitizeBackup(d){
   if(!d||typeof d!=='object'||!Array.isArray(d.items))throw new Error('This is not a Vault backup file.');
-  const KINDS=['bullion','coin','note'],METALS=['gold','silver','platinum','palladium'];
+  const KINDS=['bullion','coin','note','stock'],METALS=['gold','silver','platinum','palladium'];
   const imgOk=s=>typeof s==='string'&&/^data:image\/(jpeg|png|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(s);
   const num=(v,f=0)=>Number.isFinite(+v)&&v!==null&&v!==''?+v:f,txt=v=>typeof v==='string'?v.slice(0,200):'',ymd=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:'';
   const out=[],seen=new Set();let skipped=0;
@@ -764,3 +766,45 @@ applyFont();
 if(pinHash)lockNow();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 boot();
+
+/* ---- private stock: shares x a price the owner enters. Kept out of the vault total; shown with its own total and an overall total. ---- */
+const KSRC={sale:'last known sale',book:'book value per share',appraisal:'formal appraisal',own:'my own estimate'};
+const shr=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:4});
+const kOld=i=>!i.vdate||(Date.now()-new Date(i.vdate+'T12:00:00').getTime())>365*864e5;
+let kid=0;
+function renderStock(vaultTot){
+  const S=stocks().sort((a,b)=>val(b)-val(a)),st=S.reduce((a,i)=>a+val(i),0),sc=S.reduce((a,i)=>a+(+i.cost||0),0),g=st-sc;
+  const sign=d=>(d>=0?'+':'−')+usd(Math.abs(d));
+  $('stk').innerHTML=(S.length?`<div class="ovr"><div><small>Vault</small><b>${usd(vaultTot)}</b></div><span class="op" aria-hidden="true">+</span><div><small>Private stock</small><b id="stktot">${usd(st)}</b></div><span class="op" aria-hidden="true">=</span><div class="big"><small>Overall total</small><b id="overall">${usd(vaultTot+st)}</b></div></div>`:'')
+   +`<div class="sh"><h2>Private stock</h2><button type="button" id="kadd">Add stock</button></div>`
+   +(S.length?`<p class="none">Paid ${usd(sc)} · Gain or loss <span class="${g>=0?'up':'down'}">${sign(g)}</span></p>`+S.map(i=>{const d=val(i)-(+i.cost||0);
+      return `<button type="button" class="srow" data-k="${i.id}"><b>${esc(i.name)}</b><span class="v">${usd(val(i))}</span><small>${shr(i.shares)} shares at ${usd2(+i.value||0)}</small><small class="r ${d>=0?'up':'down'}">${sign(d)}</small><small style="grid-column:1/-1">${i.vdate?'Price as of '+fmtDate(i.vdate+'T12:00:00'):'No price date'} · ${KSRC[i.vsrc]||KSRC.own}${kOld(i)?' · <span class="old">over a year old, worth checking</span>':''}</small></button>`}).join('')
+     :`<p class="none">Shares that are not traded publicly, such as stock in a local bank. They get their own total and are added to an overall total.</p>`);
+}
+function openStock(id){
+  const i=id?items.find(x=>x.id==id&&x.kind==='stock'):null;kid=i?i.id:0;
+  $('ktitle').textContent=i?'Edit private stock':'Add private stock';$('kmsg').textContent='';$('kdel').hidden=!i;
+  $('kname').value=i?i.name:'';$('kshares').value=i?i.shares:'';$('kprice').value=i?i.value:'';$('kvdate').value=i?(i.vdate||''):today();
+  $('kvsrc').value=i&&KSRC[i.vsrc]?i.vsrc:'sale';$('kcost').value=i?(i.cost||0):0;$('kdate').value=i?(i.date||''):'';$('knotes').value=i?(i.notes||''):'';
+  const h=i&&i.vhist&&i.vhist.length?[...i.vhist].reverse():[];
+  $('khist').innerHTML=h.length?'Earlier prices<table>'+h.map(x=>`<tr><td>${fmtDate(x.d+'T12:00:00')}</td><td>${usd2(x.p)}</td></tr>`).join('')+'</table>':'';
+  $('kdlg').showModal();$(i?'kprice':'kname').focus();
+}
+function saveStock(){
+  const name=$('kname').value.trim(),shares=+$('kshares').value,price=+$('kprice').value;
+  if(!name){$('kmsg').textContent='Enter the company name.';return}
+  if(!(shares>0)){$('kmsg').textContent='Enter how many shares you hold.';return}
+  if(!(price>=0)||$('kprice').value===''){$('kmsg').textContent='Enter a price per share.';return}
+  const f={name,shares,value:price,vdate:$('kvdate').value||today(),vsrc:$('kvsrc').value,cost:Math.max(0,+$('kcost').value||0),date:$('kdate').value||'',notes:$('knotes').value.trim()};
+  const ex=kid?items.find(x=>x.id==kid):null;
+  if(ex){if(+ex.value!==price&&ex.value!=null){ex.vhist=(ex.vhist||[]).concat({d:ex.vdate||today(),p:+ex.value}).slice(-60)}Object.assign(ex,f)}
+  else{let id=Date.now();while(items.some(x=>x.id===id))id++;items.push(Object.assign({id,added:Date.now(),kind:'stock',qty:1,dealer:'',cert:'',loc:'',vhist:[]},f))}
+  save();render();$('kdlg').close();
+}
+document.addEventListener('click',e=>{const t=e.target;
+  if(t.id==='kadd')openStock(0);
+  const r=t.closest&&t.closest('[data-k]');if(r)openStock(r.dataset.k);
+  if(t.id==='kcancel')$('kdlg').close();
+  if(t.id==='kgo')saveStock();
+  if(t.id==='kdel'&&kid){$('kdlg').close();askRemove(kid)}
+});
