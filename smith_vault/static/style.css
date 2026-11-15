@@ -296,3 +296,32 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 [data-art=mark] .stkcard .art.logo{opacity:.24;filter:none}
 [data-art=medal] .stkcard .art.logo{opacity:.65}
 [data-art=fade] .stkcard .art.logo{opacity:.5}
+
+/* Engraved ornaments (the artwork is baked in app.js, bakeOrn, in the theme's gold) */
+.card::after,.osc::after{content:"";position:absolute;pointer-events:none;display:none}
+.total::after{content:"";display:none}
+[data-orn]:where(:not([data-orn=none])) .total::after{content:"";display:block;height:14px;margin:2px 0 0;width:260px;max-width:100%;background-repeat:no-repeat;background-position:left center;background-size:260px 14px;opacity:.9}
+[data-orn=frame] .total::after,[data-orn=rosette] .total::after{background-image:var(--o-dia)}
+[data-orn=wave] .total::after{background-image:var(--o-dwv)}
+[data-orn=ticks] .total::after,[data-orn=ledger] .total::after{background-image:var(--o-dbl)}
+[data-orn=key] .total::after{height:12px;background-image:var(--o-key);background-repeat:repeat-x;background-size:20px 12px}
+[data-orn=frame] :is(.card,.osc){padding:26px 28px}
+[data-orn=frame] :is(.card,.osc)::after{display:block;inset:6px;z-index:3;border:1px solid var(--gold);outline:1px solid var(--gold);outline-offset:-5px;border-radius:3px;opacity:.5;
+  background:var(--o-c1) left top/34px 34px no-repeat,var(--o-c2) right top/34px 34px no-repeat,var(--o-c3) left bottom/34px 34px no-repeat,var(--o-c4) right bottom/34px 34px no-repeat}
+[data-orn=rosette] :is(.card,.osc){padding-top:24px}
+[data-orn=rosette] :is(.card,.osc)::after{display:block;inset:0;z-index:-1;
+  background:var(--o-ros) right -60px top -50px/230px 230px no-repeat,linear-gradient(90deg,var(--gold2),var(--gold),var(--gold2)) left top/100% 4px no-repeat}
+[data-orn=wave] :is(.card,.osc){padding:30px 18px}
+[data-orn=wave] :is(.card,.osc)::after{display:block;inset:0;z-index:0;opacity:.8;background:var(--o-wave) left top/60px 14px repeat-x,var(--o-wave) left bottom/60px 14px repeat-x}
+[data-orn=key] :is(.card,.osc){padding:28px 18px}
+[data-orn=key] :is(.card,.osc)::after{display:block;inset:0;z-index:0;opacity:.75;background:var(--o-key) left 8px top 7px/20px 12px repeat-x,var(--o-key) left 8px bottom 7px/20px 12px repeat-x}
+[data-orn=ticks] :is(.card,.osc){padding:24px 26px}
+[data-orn=ticks] :is(.card,.osc)::after{display:block;inset:0;z-index:0;opacity:.85;
+  background:var(--o-t1) left 8px top 8px/16px 16px no-repeat,var(--o-t2) right 8px top 8px/16px 16px no-repeat,var(--o-t3) left 8px bottom 8px/16px 16px no-repeat,var(--o-t4) right 8px bottom 8px/16px 16px no-repeat}
+[data-orn=ledger] :is(.card,.osc){padding-left:52px}
+[data-orn=ledger] :is(.card,.osc)::after{display:block;inset:0;z-index:-1;
+  background:linear-gradient(90deg,transparent 33px,color-mix(in srgb,var(--down) 55%,transparent) 33px 34px,transparent 34px 37px,color-mix(in srgb,var(--down) 55%,transparent) 37px 38px,transparent 38px),repeating-linear-gradient(180deg,transparent 0 23px,color-mix(in srgb,var(--line) 75%,transparent) 23px 24px)}
+.chips .osamp{display:block;width:104px;margin-bottom:7px}
+.osc{display:block;position:relative;isolation:isolate;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.osc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--gold)}
+.chips .osamp .osc{height:58px;width:100%;padding:0!important}

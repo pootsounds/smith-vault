@@ -227,7 +227,19 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.click('#menuBtn');
     ok('menu lists appearance, data and sign out', (await p.locator('#menu button:visible').allTextContents()).join('|') === 'Appearance|Data and security|Sign out');
     await p.keyboard.press('Escape'); ok('Escape closes the menu', await p.isHidden('#menu'));
-    await p.click('#menuBtn'); await p.click('#lookBtn'); ok('appearance opens from the menu', await p.isVisible('#ldlg')); await p.click('#lclose');
+    await p.click('#menuBtn'); await p.click('#lookBtn'); ok('appearance opens from the menu', await p.isVisible('#ldlg'));
+    // ornaments: a choice like the others, each profile brings its own, drawn in the theme's gold
+    ok('seven ornament choices are offered', (await p.locator('#orns button').count()) === 7);
+    await p.click('[data-orn-pick=wave]');
+    ok('picking an ornament applies and is remembered', await p.evaluate(() => document.documentElement.dataset.orn === 'wave' && JSON.parse(localStorage.getItem('vault-look')).o === 'wave'));
+    ok('the ornament artwork is baked in the theme gold', await p.evaluate(() => /data:image\/svg/.test(getComputedStyle(document.documentElement).getPropertyValue('--o-wave')) && decodeURIComponent(getComputedStyle(document.documentElement).getPropertyValue('--o-wave')).includes(getComputedStyle(document.documentElement).getPropertyValue('--gold').trim())));
+    await p.click('[data-r="3"]');
+    ok('a profile brings its own ornament (Roman treasury: classical key)', await p.evaluate(() => document.documentElement.dataset.orn === 'key'));
+    await p.click('[data-orn-pick=none]');
+    ok('plain turns ornaments off', await p.evaluate(() => getComputedStyle(document.querySelector('#grid .card'), '::after').display === 'none' && getComputedStyle(document.getElementById('total'), '::after').display === 'none'));
+    await p.click('[data-orn-pick=frame]');
+    ok('framed draws a rule around cards', await p.evaluate(() => getComputedStyle(document.querySelector('#grid .card'), '::after').borderTopWidth === '1px'));
+    await p.click('#lclose');
     await p.click('#menuBtn'); await p.click('#outBtn'); await p.waitForURL(/signin/);
     await p.fill('#user', 'brandon'); await p.fill('#pass', 'a brand new password'); await p.click('#go'); await p.waitForURL(u => !/signin/.test(u.toString())); await p.waitForSelector('#boot', { state: 'hidden' });
     ok('signing back in with the new password works', (await p.locator('.card').count()) === 4);
