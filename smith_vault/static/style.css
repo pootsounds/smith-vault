@@ -1,7 +1,7 @@
-:root{--ongold:#1a1408;--bg:#141318;--panel:#1c1b21;--line:#33313a;--text:#ece8df;--mute:#9a96a0;--gold:#e0b341;--gold2:#8f6f26;--silver:#dfe3ea;--plat:#5f9ad6;--pall:#a583e0;--paper:#d2744a;--up:#8fc9a0;--down:#e0777d;
+:root{--ongold:#1a1408;--stock:#4fae9b;--bg:#141318;--panel:#1c1b21;--line:#33313a;--text:#ece8df;--mute:#9a96a0;--gold:#e0b341;--gold2:#8f6f26;--silver:#dfe3ea;--plat:#5f9ad6;--pall:#a583e0;--paper:#d2744a;--up:#8fc9a0;--down:#e0777d;
 --serif:'Cormorant Garamond',Georgia,serif;--sans:'Manrope',system-ui,sans-serif;--num:var(--serif);--numv:normal;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--ongold:#fff;--bg:#f4f0e6;--panel:#fffdf7;--line:#ddd3bc;--text:#2a2619;--mute:#76705f;--gold:#926c1c;--gold2:#6b4f12;--silver:#6c727c;--plat:#2f6fb0;--pall:#7a4fc0;--paper:#b4532a;--up:#3f7d55;--down:#b0303f;color-scheme:light}}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--ongold:#fff;--stock:#2f7d6d;--bg:#f4f0e6;--panel:#fffdf7;--line:#ddd3bc;--text:#2a2619;--mute:#76705f;--gold:#926c1c;--gold2:#6b4f12;--silver:#6c727c;--plat:#2f6fb0;--pall:#7a4fc0;--paper:#b4532a;--up:#3f7d55;--down:#b0303f;color-scheme:light}}
 :root[data-theme="dark"]{color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
@@ -259,3 +259,7 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 #khist td{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 #khist td:last-child{text-align:right;color:var(--text)}
 .stk .srow small.up{color:var(--up)}.stk .srow small.down{color:var(--down)}
+.parts{display:flex;flex-wrap:wrap;gap:10px;margin:2px 0 22px}
+.parts div{flex:1 1 140px;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:6px;background:var(--panel)}
+.parts small{display:block;font-size:12.5px;color:var(--mute)}
+.parts b{font:600 19px var(--num);font-variant-numeric:var(--numv)}

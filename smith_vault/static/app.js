@@ -1,4 +1,4 @@
-const META={gold:['Gold','var(--gold)'],silver:['Silver','var(--silver)'],platinum:['Platinum','var(--plat)'],palladium:['Palladium','var(--pall)'],paper:['Numismatic','var(--paper)']};
+const META={gold:['Gold','var(--gold)'],silver:['Silver','var(--silver)'],platinum:['Platinum','var(--plat)'],palladium:['Palladium','var(--pall)'],paper:['Numismatic','var(--paper)'],stock:['Private stock','var(--stock)']};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 let priv=false;try{priv=localStorage.getItem('vault-priv')==='1'}catch(e){}
@@ -95,7 +95,7 @@ function renderSpotStatus(){
 async function spRefreshNow(){spMsg='Fetching…';renderSpotStatus();
   try{const r=await api('POST','/api/spot/refresh');setSpot(r);spMsg=r.refreshed===false?r.reason:''}catch(e){spMsg=e.message}render()}
 const nimgUrl=i=>{const n=i&&i.nimg;if(!n||!n.file)return null;const p=settings.images_policy;if(p==='off'||(p==='licensed_only'&&!n.lic_name))return null;return '/media/'+n.file};
-const bucket=i=>i.kind==='bullion'?i.metal:'paper';
+const bucket=i=>i.kind==='bullion'?i.metal:i.kind==='stock'?'stock':'paper';
 const held=()=>items.filter(i=>!i.sold&&i.kind!=='stock');     // the vault: metals, coins and paper
 const stocks=()=>items.filter(i=>i.kind==='stock');           // private stock is listed and totaled on its own
 const sdesc=i=>i.kind==='coin'?((i.year?i.year+(i.mint?'-'+i.mint:''):i.series)||''):(i.series||'');
@@ -114,16 +114,18 @@ const val=i=>i.kind==='stock'?(+i.shares||0)*(+i.value||0):ncp(i)!=null?ncp(i)*(
 function render(){
   renderSpotStatus();
   $('spot').innerHTML=Object.keys(spot).map(m=>`<label><span><i class="dot" style="background:${META[m][1]}"></i>${META[m][0]} per oz</span><input type="text" inputmode="decimal" value="${fmtSpot(spot[m])}" data-m="${m}" aria-label="${META[m][0]} spot price per ounce, in dollars"></label>`).join('');
-  const H=held(),tot=H.reduce((a,i)=>a+val(i),0),cost=H.reduce((a,i)=>a+(+i.cost||0),0),g=tot-cost,SD=items.filter(i=>i.sold),real=SD.reduce((a,i)=>a+(i.sold.price-(+i.cost||0)),0);
+  const H=held(),A=items.filter(i=>!i.sold),tot=A.reduce((a,i)=>a+val(i),0),cost=A.reduce((a,i)=>a+(+i.cost||0),0),g=tot-cost,SD=items.filter(i=>i.sold),real=SD.reduce((a,i)=>a+(i.sold.price-(+i.cost||0)),0);
   const gs=spot.gold>0&&spot.silver>0?spot.gold/spot.silver:0,gb=$('gsr');gb.hidden=!gs;
   if(gs){const pc=Math.max(0,Math.min(100,gs)),t=gs.toFixed(1);gb.innerHTML=`<div class="gh"><span class="gt">Gold to silver ratio <small>(ounces of silver that buy one ounce of gold)</small></span><span class="gv">${t} : 1</span></div><div class="gtrack" role="img" aria-label="Gold to silver ratio is ${t} to 1 on a scale of 0 to 100"><i class="gmark" style="left:${pc}%"></i></div><div class="gtick"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>`}
   $('total').textContent=usd(tot);
+  const pm=A.filter(i=>i.kind==='bullion').reduce((a,i)=>a+val(i),0),pn=A.filter(i=>i.kind==='coin'||i.kind==='note').reduce((a,i)=>a+val(i),0),pk=A.filter(i=>i.kind==='stock').reduce((a,i)=>a+val(i),0);
+  $('parts').innerHTML=[['Metals',pm,'var(--gold)','pmet'],['Numismatic coins and currency',pn,'var(--paper)','pnum'],['Private stock',pk,'var(--stock)','pstk']].map(x=>`<div style="--c:${x[2]}"><small>${x[0]}</small><b id="${x[3]}">${usd(x[1])}</b></div>`).join('');
   $('sub').innerHTML=`<div><small>Total paid</small><b>${usd(cost)}</b></div><div><small>Gain or loss</small><b class="${g>=0?'up':'down'}">${g>=0?'+':'−'}${usd(Math.abs(g))}</b></div><div><small>Items</small><b>${H.reduce((a,i)=>a+(i.qty||1),0)}</b></div>`+(SD.length?`<div><small>Realized from sales</small><b class="${real>=0?'up':'down'}">${real>=0?'+':'−'}${usd(Math.abs(real))}</b></div>`:'');
-  const by={};H.forEach(i=>by[bucket(i)]=(by[bucket(i)]||0)+val(i));
+  const by={};A.forEach(i=>by[bucket(i)]=(by[bucket(i)]||0)+val(i));
   const keys=Object.keys(META).filter(k=>by[k]);
   $('mix').innerHTML=keys.map(k=>`<span style="width:${tot?by[k]/tot*100:0}%;background:${META[k][1]}"></span>`).join('');
   $('legend').innerHTML=keys.map(k=>`<span><i class="dot" style="background:${META[k][1]}"></i> ${META[k][0]} ${usd(by[k])}</span>`).join('');
-  const gl={};H.forEach(i=>{const k=bucket(i);const o=gl[k]||(gl[k]={v:0,c:0});o.v+=val(i);o.c+=(+i.cost||0)});
+  const gl={};A.forEach(i=>{const k=bucket(i);const o=gl[k]||(gl[k]={v:0,c:0});o.v+=val(i);o.c+=(+i.cost||0)});
   const gk2=keys.map(k=>[k,gl[k].v-gl[k].c]);
   const gtot=gk2.reduce((a,x)=>a+x[1],0);
   const sc=H.filter(i=>i.kind==='coin'&&(i.asw||0)>0);
@@ -131,13 +133,13 @@ function render(){
   const md=melt-mcost,showMelt=sc.length>0&&mcost>0&&gk2.some(x=>x[0]==='paper');
   const mx=Math.max(1,Math.abs(gtot),showMelt?Math.abs(md):0,...gk2.map(x=>Math.abs(x[1])));
   $('gch').hidden=!gk2.length;
-  $('gch').innerHTML=!gk2.length?'':`<div class="glh"><h2>Gain or loss by metal</h2><small>Value now minus what you paid. Striped bar: silver coins at melt only</small></div>`+gk2.map(([k,d])=>{
+  $('gch').innerHTML=!gk2.length?'':`<div class="glh"><h2>Gain or loss by type</h2><small>Value now minus what you paid. Striped bar: silver coins at melt only</small></div>`+gk2.map(([k,d])=>{
     const w=Math.abs(d)/mx*50,s=d>=0?'g':'l';
     return `<div class="glr" role="img" aria-label="${META[k][0]}: ${d>=0?'gain':'loss'} of ${usd(Math.abs(d))}"><span class="nm"><i class="dot" style="background:${META[k][1]}"></i>${META[k][0]}</span><div class="glt">${Math.round(d)===0?'':`<i class="glb ${s}" style="width:${w}%"></i>`}</div><span class="amt ${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div>`+(k==='paper'&&showMelt?`<div class="glr sb" role="img" aria-label="Silver coins valued at melt only: ${md>=0?'gain':'loss'} of ${usd(Math.abs(md))}"><span class="nm">Coins at melt</span><div class="glt">${Math.round(md)===0?'':`<i class="glb ${md>=0?'g':'l'}" style="width:${Math.abs(md)/mx*50}%"></i>`}</div><span class="amt">${md>=0?'+':'−'}${usd(Math.abs(md))}</span></div>`:'');
   }).join('')+(()=>{const d=gtot,s=d>=0?'g':'l';return `<div class="glr tot" role="img" aria-label="Total vault: ${d>=0?'gain':'loss'} of ${usd(Math.abs(d))}"><span class="nm">Total vault</span><div class="glt">${Math.round(d)===0?'':`<i class="glb ${s}" style="width:${Math.abs(d)/mx*50}%"></i>`}</div><span class="amt ${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div>`})()+`<div class="glax" aria-hidden="true"><span></span><span><span>Loss</span><span>Gain</span></span><span></span></div>`;
   const opts=[['all','All'],['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['paper','Numismatic']];
   $('tabs').innerHTML=opts.map(o=>`<button aria-pressed="${tab===o[0]}" data-t="${o[0]}">${o[1]}</button>`).join('')+`<button id="gpBtn" style="margin-left:auto">Grade prices</button><button class="add" id="addBtn" style="margin-left:0">Add item</button>`;
-  renderStock(tot);renderGrid();renderSold();drawPriv();
+  renderStock();renderGrid();renderSold();drawPriv();
 }
 const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYEOFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a14 14 0 0 1-3 3.8M6.5 7.6A14 14 0 0 0 2.5 12c1 2 4.5 6 9.5 6 1.5 0 2.8-.4 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
@@ -751,7 +753,7 @@ const ph=i=>{if(i.img)return i.img;const t=typeImg[groupKey(i)];if(t)return t;co
 function shrink(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*k);c.height=Math.max(1,im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.82)};im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(f)})}
 const upload=b=>api('POST','/api/media',b).then(r=>r.url);
 function applyFont(){const f=FONTS[fi]||FONTS[0],P=PAL[pi]||PAL[0],F=FS[si]||FS[0],s=document.documentElement.style;
-  KEYS.forEach(k=>s.removeProperty('--'+k));Object.entries(P[1]).forEach(([k,v])=>s.setProperty('--'+k,v));document.documentElement.dataset.theme=P[2];s.setProperty('--ongold',P[2]==='light'?'#fff':'#1a1408');s.colorScheme=P[2];
+  KEYS.forEach(k=>s.removeProperty('--'+k));Object.entries(P[1]).forEach(([k,v])=>s.setProperty('--'+k,v));document.documentElement.dataset.theme=P[2];s.setProperty('--ongold',P[2]==='light'?'#fff':'#1a1408');s.setProperty('--stock',P[2]==='light'?'#2f7d6d':'#4fae9b');s.colorScheme=P[2];
   s.setProperty('--serif',F[1]);s.setProperty('--sans',F[2]);s.setProperty('--num',f[1]);s.setProperty('--numv',f[2]);
   try{localStorage.setItem('vault-look',JSON.stringify({p:pi,s:si,n:fi,a:ai}))}catch(e){}
   document.documentElement.dataset.art=ART[ai][1];
@@ -772,11 +774,10 @@ const KSRC={sale:'last known sale',book:'book value per share',appraisal:'formal
 const shr=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:4});
 const kOld=i=>!i.vdate||(Date.now()-new Date(i.vdate+'T12:00:00').getTime())>365*864e5;
 let kid=0;
-function renderStock(vaultTot){
+function renderStock(){
   const S=stocks().sort((a,b)=>val(b)-val(a)),st=S.reduce((a,i)=>a+val(i),0),sc=S.reduce((a,i)=>a+(+i.cost||0),0),g=st-sc;
   const sign=d=>(d>=0?'+':'−')+usd(Math.abs(d));
-  $('stk').innerHTML=(S.length?`<div class="ovr"><div><small>Vault</small><b>${usd(vaultTot)}</b></div><span class="op" aria-hidden="true">+</span><div><small>Private stock</small><b id="stktot">${usd(st)}</b></div><span class="op" aria-hidden="true">=</span><div class="big"><small>Overall total</small><b id="overall">${usd(vaultTot+st)}</b></div></div>`:'')
-   +`<div class="sh"><h2>Private stock</h2><button type="button" id="kadd">Add stock</button></div>`
+  $('stk').innerHTML=``+`<div class="sh"><h2>Private stock${S.length?' · <span id="stktot">'+usd(st)+'</span>':''}</h2><button type="button" id="kadd">Add stock</button></div>`
    +(S.length?`<p class="none">Paid ${usd(sc)} · Gain or loss <span class="${g>=0?'up':'down'}">${sign(g)}</span></p>`+S.map(i=>{const d=val(i)-(+i.cost||0);
       return `<button type="button" class="srow" data-k="${i.id}"><b>${esc(i.name)}</b><span class="v">${usd(val(i))}</span><small>${shr(i.shares)} shares at ${usd2(+i.value||0)}</small><small class="r ${d>=0?'up':'down'}">${sign(d)}</small><small style="grid-column:1/-1">${i.vdate?'Price as of '+fmtDate(i.vdate+'T12:00:00'):'No price date'} · ${KSRC[i.vsrc]||KSRC.own}${kOld(i)?' · <span class="old">over a year old, worth checking</span>':''}</small></button>`}).join('')
      :`<p class="none">Shares that are not traded publicly, such as stock in a local bank. They get their own total and are added to an overall total.</p>`);

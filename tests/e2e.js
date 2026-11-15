@@ -117,14 +117,16 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     const stT = await (await ctx.request.get(base + '/api/state')).json();
     const sc = stT.items.find(i => /\$1 Silver Certificate/.test(i.name));
     ok('item switched type and dropped the old type fields', !!sc && sc.kind === 'bullion' && sc.metal === 'silver' && !('series' in sc) && !('value' in sc), JSON.stringify(sc));
-    // private stock: its own total, an overall total, and the vault total stays the same
-    const vaultBefore = await p.textContent('#total');
+    // private stock: part of the vault total, with Metals / Numismatic / Private stock subtotals
+    const num = t => +String(t).replace(/[^0-9.]/g, '');
+    const vaultBefore = num(await p.textContent('#total'));
     await p.click('#kadd'); await p.fill('#kname', 'First Community Bank'); await p.fill('#kshares', '100'); await p.fill('#kprice', '40');
     await p.fill('#kcost', '3000'); await p.click('#kgo'); await p.waitForTimeout(500);
-    ok('private stock has its own total', (await p.textContent('#stktot')).replace(/\D/g, '') === '4000');
-    ok('vault total leaves private stock out', (await p.textContent('#total')) === vaultBefore);
-    const vNum = +vaultBefore.replace(/\D/g, ''), ovr = +(await p.textContent('#overall')).replace(/\D/g, '');
-    ok('overall total is vault plus stock', Math.abs(ovr - (vNum + 4000)) <= 1, vNum + ' ' + ovr);
+    ok('private stock subtotal', num(await p.textContent('#pstk')) === 4000);
+    const vaultAfter = num(await p.textContent('#total'));
+    ok('vault total includes private stock', Math.abs(vaultAfter - vaultBefore - 4000) <= 1, vaultBefore + ' ' + vaultAfter);
+    const parts = num(await p.textContent('#pmet')) + num(await p.textContent('#pnum')) + num(await p.textContent('#pstk'));
+    ok('the three subtotals add up to the vault total', Math.abs(parts - vaultAfter) <= 2, parts + ' ' + vaultAfter);
     await p.click('[data-k]'); await p.fill('#kprice', '45'); await p.click('#kgo'); await p.waitForTimeout(500);
     const stK = await (await ctx.request.get(base + '/api/state')).json();
     const bank = stK.items.find(i => i.kind === 'stock');
