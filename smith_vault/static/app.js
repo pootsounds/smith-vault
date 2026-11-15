@@ -330,9 +330,8 @@ document.addEventListener('click',e=>{
   const fb=t.closest('[data-f]');if(fb){fi=+fb.dataset.f;applyFont()}
   const pb=t.closest('[data-p]');if(pb){pi=+pb.dataset.p;applyFont()}
   const sb=t.closest('[data-s]');if(sb){si=+sb.dataset.s;fi=FS[si][3];applyFont()}
-  const rb=t.closest('[data-r]');if(rb){const r=PROF[+rb.dataset.r];pi=r[1];si=r[2];fi=FS[si][3];orn=r[3];applyFont()}
+  const rb=t.closest('[data-r]');if(rb){const r=PROF[+rb.dataset.r];pi=r[1];si=r[2];fi=FS[si][3];applyFont()}
   const ab=t.closest('[data-a]');if(ab){ai=+ab.dataset.a;applyFont()}
-  const ob=t.closest('[data-orn-pick]');if(ob){orn=ob.dataset.ornPick;applyFont()}
   if(t.dataset.edit)editEntry(t.dataset.edit);
   if(t.dataset.sell)askSell(t.dataset.sell);
   if(t.dataset.unsell)unsell(t.dataset.unsell);
@@ -733,9 +732,8 @@ const PAL=[['Vault charcoal',{bg:'#141318',panel:'#1c1b21',line:'#33313a',text:'
 function L(o){return Object.assign({gold:'#926c1c',gold2:'#6b4f12',silver:'#6c727c',plat:'#2f6fb0',pall:'#7a4fc0',paper:'#b4532a',up:'#3f7d55',down:'#b0303f'},o)}
 const CG="'Cormorant Garamond',Georgia,serif",MA="'Manrope',system-ui,sans-serif",LC="'Libre Caslon Text',Georgia,serif";
 const FS=[['Heritage',CG,MA,0],['Heritage, lining numbers',CG,MA,1],['Playfair',"'Playfair Display',Georgia,serif",MA,2],['Bodoni',"'Bodoni Moda',Georgia,serif",MA,3],['Inscription',"Cinzel,Georgia,serif",MA,4],['Caslon',LC,LC,5],['Modern',MA,MA,6]];
-const PROF=[['Heritage vault',0,0,'frame'],['Midnight banker',1,2,'rosette'],['Emerald estate',2,3,'wave'],['Roman treasury',3,4,'key'],['Counting house',4,5,'ledger'],['Daylight ledger',5,1,'frame'],['Pearl exchange',6,2,'ticks'],['Garden ledger',7,5,'wave'],['Blush atelier',8,3,'rosette'],['Sandstone archive',9,4,'key'],['Sky bank',10,6,'ticks']];
-const ORN=[['none','Plain','No ornament'],['frame','Framed','Double rule with curled corners'],['rosette','Rosette','Engraved watermark and a gilt band'],['wave','Engraved edges','Banknote-style wavy lines, top and bottom'],['ticks','Hairline corners','Fine corner marks, quiet and modern'],['key','Classical key','A Greek key border for the Roman look'],['ledger','Ledger paper','Ruled lines and a margin, like an account book']];
-let fi=0,pi=0,si=0,ai=0,lo='tone',orn='';try{const L=JSON.parse(localStorage.getItem('vault-look')||'null');if(L){pi=L.p|0;si=L.s|0;fi=L.n|0;ai=L.a|0;if(['tone','gray','orig'].includes(L.l))lo=L.l;if(typeof L.o==='string')orn=L.o}}catch(e){}
+const PROF=[['Heritage vault',0,0],['Midnight banker',1,2],['Emerald estate',2,3],['Roman treasury',3,4],['Counting house',4,5],['Daylight ledger',5,1],['Pearl exchange',6,2],['Garden ledger',7,5],['Blush atelier',8,3],['Sandstone archive',9,4],['Sky bank',10,6]];
+let fi=0,pi=0,si=0,ai=0,lo='tone';try{const L=JSON.parse(localStorage.getItem('vault-look')||'null');if(L){pi=L.p|0;si=L.s|0;fi=L.n|0;ai=L.a|0;if(['tone','gray','orig'].includes(L.l))lo=L.l}}catch(e){}
 const ART=[['Quarter medallion','corner','A quarter of the coin in the lower corner'],['Soft watermark','mark','Large, faint, and monochrome'],['Gilded medal','medal','A small round medal with a metal ring'],['Edge fade','fade','The image fades in from the right edge'],['No images','off','Clean cards, text only']];
 const MC={gold:['#f3d77a','#926c1c'],silver:['#f7f9fc','#8a919c'],platinum:['#a9d0f5','#3b6fa3'],palladium:['#d3c0f5','#6f4fb0'],paper:['#f2a782','#8f4426'],stock:['#9fe0d0','#2f7d6d']};
 const POL=[['all','Numista, then mine','Numista pictures fill in wherever you have not added your own'],['licensed_only','Openly licensed only','Only Numista pictures whose license is stated'],['off','Only my pictures','Never download or show Numista pictures']];
@@ -765,17 +763,14 @@ const upload=b=>api('POST','/api/media',b).then(r=>r.url);
 function applyFont(){const f=FONTS[fi]||FONTS[0],P=PAL[pi]||PAL[0],F=FS[si]||FS[0],s=document.documentElement.style;
   KEYS.forEach(k=>s.removeProperty('--'+k));Object.entries(P[1]).forEach(([k,v])=>s.setProperty('--'+k,v));document.documentElement.dataset.theme=P[2];s.setProperty('--ongold',P[2]==='light'?'#fff':'#1a1408');s.setProperty('--stock',P[2]==='light'?'#2f7d6d':'#4fae9b');s.colorScheme=P[2];
   s.setProperty('--serif',F[1]);s.setProperty('--sans',F[2]);s.setProperty('--num',f[1]);s.setProperty('--numv',f[2]);
-  try{localStorage.setItem('vault-look',JSON.stringify({p:pi,s:si,n:fi,a:ai,l:lo,o:orn}))}catch(e){}
+  try{localStorage.setItem('vault-look',JSON.stringify({p:pi,s:si,n:fi,a:ai,l:lo}))}catch(e){}
   document.documentElement.dataset.art=ART[ai][1];
-  if(!ORN.some(x=>x[0]===orn)){const m=PROF.find(r=>r[1]===pi&&r[2]===si);orn=m?m[3]:'frame'}
-  document.documentElement.dataset.orn=orn;bakeOrn(getComputedStyle(document.documentElement).getPropertyValue('--gold').trim()||'#c9a24a');
   try{if(items.length)renderStock()}catch(e){}
   $('psrc').innerHTML=POL.map(x=>`<button type="button" data-pol="${x[0]}" aria-pressed="${x[0]===settings.images_policy}" style="background:var(--panel);color:var(--text)"><b>${x[1]}</b><small>${x[2]}</small></button>`).join('');
   $('psnote').textContent='Your own pictures always come first. This is the same setting as under Numista in Data and security.';
   $('logos').innerHTML=[['tone','One tone','Light, matches the theme'],['gray','Grayscale','Shades of gray'],['orig','Original colors','As on the website']].map(x=>`<button type="button" data-lo="${x[0]}" aria-pressed="${x[0]===lo}" style="background:var(--panel);color:var(--text)"><b>${x[1]}</b><small>${x[2]}</small></button>`).join('');
-  $('orns').innerHTML=ORN.map(x=>`<button type="button" data-orn-pick="${x[0]}" aria-pressed="${x[0]===orn}" style="background:var(--panel);color:var(--text)"><span class="osamp" data-orn="${x[0]}"><span class="osc"></span></span><b>${x[1]}</b><small>${x[2]}</small></button>`).join('');
   $('arts').innerHTML=ART.map((x,k)=>`<button data-a="${k}" aria-pressed="${k===ai}" style="background:var(--panel);color:var(--text)"><b>${x[0]}</b><small>${x[2]}</small></button>`).join('');
-  $('profs').innerHTML=PROF.map((r,k)=>{const A=PAL[r[1]][1],B=FS[r[2]];return `<button data-r="${k}" aria-pressed="${r[1]===pi&&r[2]===si}" style="background:${A.bg};color:${A.text};border-color:${A.line}"><b style="font-family:${B[1]}">${r[0]}</b><small style="font-family:${B[2]}">${PAL[r[1]][0]}, ${B[0]}, ${(ORN.find(o=>o[0]===r[3])||ORN[0])[1].toLowerCase()}</small></button>`}).join('');
+  $('profs').innerHTML=PROF.map((r,k)=>{const A=PAL[r[1]][1],B=FS[r[2]];return `<button data-r="${k}" aria-pressed="${r[1]===pi&&r[2]===si}" style="background:${A.bg};color:${A.text};border-color:${A.line}"><b style="font-family:${B[1]}">${r[0]}</b><small style="font-family:${B[2]}">${PAL[r[1]][0]}, ${B[0]}</small></button>`}).join('');
   $('pals').innerHTML=PAL.map((x,k)=>`<button data-p="${k}" aria-pressed="${k===pi}" style="background:${x[1].bg};color:${x[1].text};border-color:${x[1].line}"><b>${x[0]}</b><span style="display:flex;gap:4px;margin-top:6px"><i style="width:18px;height:8px;background:${x[1].panel};border:1px solid ${x[1].line}"></i><i style="width:18px;height:8px;background:${x[1].gold||'#e0b341'}"></i></span></button>`).join('');
   $('sets').innerHTML=FS.map((x,k)=>`<button data-s="${k}" aria-pressed="${k===si}" style="background:var(--panel);color:var(--text)"><b style="font-family:${x[1]}">${x[0]}</b><small style="font-family:${x[2]}">Body text 1,234</small></button>`).join('');
   $('fonts').innerHTML=FONTS.map((x,k)=>`<button aria-pressed="${k===fi}" data-f="${k}"><b style="font-family:${x[1]};font-variant-numeric:${x[2]}">$12,480.67</b><small>${x[0]}</small></button>`).join('')}
@@ -934,23 +929,3 @@ function toneLogo(im,mode,light){
   x.putImageData(D,0,0);return c.toDataURL('image/png');
 }
 document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lo]');if(!b)return;lo=b.dataset.lo;applyFont();renderStock()});
-
-/* ---- Engraved ornaments: borders, corners and rules drawn in the theme's own gold ---- */
-function bakeOrn(col){
-  const u=x=>'url("data:image/svg+xml,'+encodeURIComponent(x)+'")',sv=(w,h,b)=>`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${b}</svg>`;
-  const st=`fill="none" stroke="${col}" stroke-linecap="round" stroke-linejoin="round"`,fl=(g,w,h,x,y)=>`<g transform="translate(${x?w:0} ${y?h:0}) scale(${x?-1:1} ${y?-1:1})">${g}</g>`;
-  const curl=`<g ${st} stroke-width="1.3"><path d="M2 30V9Q2 2 9 2H30"/><path d="M7 24V12Q7 7 12 7H24" opacity=".55"/><path d="M12 12q7-2 9 5q2 7-5 8q-5 1-6-3" stroke-width="1"/><circle cx="2" cy="2" r="1.8" fill="${col}" stroke="none"/></g>`;
-  const tick=`<path d="M1 15V1H15" ${st} stroke-width="1.2"/>`;
-  let wv='';for(const [d,o] of [['M0 7Q15 -2 30 7T60 7',1],['M0 7Q15 16 30 7T60 7',1],['M0 7H60',.35]])wv+=`<path d="${d}" ${st} stroke-width=".9" opacity="${o}"/>`;
-  let ros='';for(let k=0;k<40;k++)ros+=`<ellipse cx="115" cy="115" rx="108" ry="46" transform="rotate(${k*4.5} 115 115)" ${st} stroke-width=".7" opacity=".2"/>`;
-  ros+=[1,.9,.46,.38].map(f=>`<circle cx="115" cy="115" r="${108*f}" ${st} stroke-width=".8" opacity=".3"/>`).join('');
-  let dw='';{let d='M0 7';for(let x=0;x<260;x+=16)d+=`Q${x+4} 0 ${x+8} 7T${x+16} 7`;dw=`<path d="${d}" ${st} stroke-width="1"/>`}
-  const fade=`<defs><linearGradient id="f" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="260" y2="0"><stop offset="0" stop-color="${col}"/><stop offset="1" stop-color="${col}" stop-opacity="0"/></linearGradient></defs>`;
-  const V={'--o-c1':sv(34,34,curl),'--o-c2':sv(34,34,fl(curl,34,34,1,0)),'--o-c3':sv(34,34,fl(curl,34,34,0,1)),'--o-c4':sv(34,34,fl(curl,34,34,1,1)),
-    '--o-t1':sv(16,16,tick),'--o-t2':sv(16,16,fl(tick,16,16,1,0)),'--o-t3':sv(16,16,fl(tick,16,16,0,1)),'--o-t4':sv(16,16,fl(tick,16,16,1,1)),
-    '--o-wave':sv(60,14,wv),'--o-ros':sv(230,230,ros),
-    '--o-key':sv(20,12,`<path d="M0 11V1H14V8H6V4.5H10M14 11H20" ${st} stroke-width="1.1"/>`),
-    '--o-dia':sv(260,14,`${fade}<path d="M7 1L13 7L7 13L1 7Z" fill="${col}"/><path d="M19 7H258" stroke="url(#f)" stroke-width="1"/><path d="M19 11H200" stroke="url(#f)" stroke-width=".6"/>`),
-    '--o-dwv':sv(260,14,dw),
-    '--o-dbl':sv(260,14,`${fade}<path d="M0 5H258M0 9H200" stroke="url(#f)" stroke-width="1"/>`)};
-  const r=document.documentElement.style;for(const k in V)r.setProperty(k,u(V[k]))}
