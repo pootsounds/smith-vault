@@ -119,7 +119,7 @@ function render(){
   if(gs){const pc=Math.max(0,Math.min(100,gs)),t=gs.toFixed(1);gb.innerHTML=`<div class="gh"><span class="gt">Gold to silver ratio <small>(ounces of silver that buy one ounce of gold)</small></span><span class="gv">${t} : 1</span></div><div class="gtrack" role="img" aria-label="Gold to silver ratio is ${t} to 1 on a scale of 0 to 100"><i class="gmark" style="left:${pc}%"></i></div><div class="gtick"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>`}
   $('total').textContent=usd(tot);
   const pm=A.filter(i=>i.kind==='bullion').reduce((a,i)=>a+val(i),0),pn=A.filter(i=>i.kind==='coin'||i.kind==='note').reduce((a,i)=>a+val(i),0),pk=A.filter(i=>i.kind==='stock').reduce((a,i)=>a+val(i),0);
-  $('parts').innerHTML=[['Metals',pm,'var(--gold)','pmet'],['Numismatic coins and currency',pn,'var(--paper)','pnum'],['Private stock',pk,'var(--stock)','pstk']].map(x=>`<div style="--c:${x[2]}"><small>${x[0]}</small><b id="${x[3]}">${usd(x[1])}</b></div>`).join('');
+  $('parts').innerHTML=[['Metals','Bullion',pm,'var(--gold)','pmet'],['Numismatic','Coins, paper',pn,'var(--paper)','pnum'],['Private stock','Shares',pk,'var(--stock)','pstk']].map(x=>`<div style="--c:${x[3]}"><small>${x[0]}</small><b id="${x[4]}">${usd(x[2])}</b><small class="pp">${tot?Math.round(x[2]/tot*100):0}% · ${x[1]}</small></div>`).join('');
   $('sub').innerHTML=`<div><small>Total paid</small><b>${usd(cost)}</b></div><div><small>Gain or loss</small><b class="${g>=0?'up':'down'}">${g>=0?'+':'−'}${usd(Math.abs(g))}</b></div><div><small>Items</small><b>${H.reduce((a,i)=>a+(i.qty||1),0)}</b></div>`+(SD.length?`<div><small>Realized from sales</small><b class="${real>=0?'up':'down'}">${real>=0?'+':'−'}${usd(Math.abs(real))}</b></div>`:'');
   const by={};A.forEach(i=>by[bucket(i)]=(by[bucket(i)]||0)+val(i));
   const keys=Object.keys(META).filter(k=>by[k]);
@@ -137,8 +137,9 @@ function render(){
     const w=Math.abs(d)/mx*50,s=d>=0?'g':'l';
     return `<div class="glr" role="img" aria-label="${META[k][0]}: ${d>=0?'gain':'loss'} of ${usd(Math.abs(d))}"><span class="nm"><i class="dot" style="background:${META[k][1]}"></i>${META[k][0]}</span><div class="glt">${Math.round(d)===0?'':`<i class="glb ${s}" style="width:${w}%"></i>`}</div><span class="amt ${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div>`+(k==='paper'&&showMelt?`<div class="glr sb" role="img" aria-label="Silver coins valued at melt only: ${md>=0?'gain':'loss'} of ${usd(Math.abs(md))}"><span class="nm">Coins at melt</span><div class="glt">${Math.round(md)===0?'':`<i class="glb ${md>=0?'g':'l'}" style="width:${Math.abs(md)/mx*50}%"></i>`}</div><span class="amt">${md>=0?'+':'−'}${usd(Math.abs(md))}</span></div>`:'');
   }).join('')+(()=>{const d=gtot,s=d>=0?'g':'l';return `<div class="glr tot" role="img" aria-label="Total vault: ${d>=0?'gain':'loss'} of ${usd(Math.abs(d))}"><span class="nm">Total vault</span><div class="glt">${Math.round(d)===0?'':`<i class="glb ${s}" style="width:${Math.abs(d)/mx*50}%"></i>`}</div><span class="amt ${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div>`})()+`<div class="glax" aria-hidden="true"><span></span><span><span>Loss</span><span>Gain</span></span><span></span></div>`;
-  const opts=[['all','All'],['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['paper','Numismatic']];
-  $('tabs').innerHTML=opts.map(o=>`<button aria-pressed="${tab===o[0]}" data-t="${o[0]}">${o[1]}</button>`).join('')+`<button id="gpBtn" style="margin-left:auto">Grade prices</button><button class="add" id="addBtn" style="margin-left:0">Add item</button>`;
+  const opts=[['all','All'],['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['paper','Numismatic'],['stock','Private stock']];
+  $('tabs').innerHTML=opts.map(o=>`<button type="button" aria-pressed="${tab===o[0]}" data-t="${o[0]}">${o[1]}</button>`).join('');
+  $('acts').innerHTML=`<button type="button" id="gpBtn">Grade prices</button><button type="button" id="kadd">Add stock</button><button type="button" class="add" id="addBtn">Add item</button>`;
   renderStock();renderGrid();renderSold();drawPriv();
 }
 const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -146,6 +147,7 @@ const EYEOFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 function drawPriv(){const b=$('privBtn');const l=priv?'Show dollar amounts':'Hide dollar amounts';b.setAttribute('aria-pressed',String(priv));b.setAttribute('aria-label',l);b.title=l;b.innerHTML=priv?EYEOFF:EYE}
 const matches=i=>{if(!qstr)return true;const t=[i.name,i.ctype,i.series,i.year,i.mint,i.grade,i.dealer,i.cert,i.loc,i.notes,i.metal,sdesc(i)].filter(Boolean).join(' ').toLowerCase();return qstr.toLowerCase().split(/\s+/).filter(Boolean).every(w=>t.includes(w))};
 function renderGrid(){
+  if(tab==='stock'){$('grid').innerHTML='';return}
   const base=held().filter(i=>tab==='all'||bucket(i)===tab);
   const keys=new Set(base.filter(matches).map(groupKey));
   const list=qstr?base.filter(i=>keys.has(groupKey(i))):base;
@@ -394,7 +396,7 @@ document.addEventListener('focusout',e=>{const m=e.target.dataset&&e.target.data
 document.addEventListener('input',e=>{
   if(e.target.id==='pin')autoPin();
   if(e.target.id==='grade')fill();
-  if(e.target.id==='q'){qstr=e.target.value.trim();renderGrid()}
+  if(e.target.id==='q'){qstr=e.target.value.trim();renderGrid();renderStock()}
   if(e.target.id==='sqty')repriceSell();
   if(e.target.id==='sqty'||e.target.id==='sprice')sellHint();
   if(e.target.id==='rtype')$('rgo').disabled=e.target.value.trim().toLowerCase()!=='remove';
@@ -775,12 +777,15 @@ const shr=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:4});
 const kOld=i=>!i.vdate||(Date.now()-new Date(i.vdate+'T12:00:00').getTime())>365*864e5;
 let kid=0;
 function renderStock(){
-  const S=stocks().sort((a,b)=>val(b)-val(a)),st=S.reduce((a,i)=>a+val(i),0),sc=S.reduce((a,i)=>a+(+i.cost||0),0),g=st-sc;
+  if(tab!=='all'&&tab!=='stock'){$('stk').innerHTML='';return}
+  const all=stocks(),S=all.filter(i=>!qstr||i.name.toLowerCase().includes(qstr.toLowerCase())).sort((a,b)=>val(b)-val(a));
+  if(qstr&&!S.length){$('stk').innerHTML='';return}
+  const st=all.reduce((a,i)=>a+val(i),0),sc=all.reduce((a,i)=>a+(+i.cost||0),0),g=st-sc;
   const sign=d=>(d>=0?'+':'−')+usd(Math.abs(d));
-  $('stk').innerHTML=``+`<div class="sh"><h2>Private stock${S.length?' · <span id="stktot">'+usd(st)+'</span>':''}</h2><button type="button" id="kadd">Add stock</button></div>`
-   +(S.length?`<p class="none">Paid ${usd(sc)} · Gain or loss <span class="${g>=0?'up':'down'}">${sign(g)}</span></p>`+S.map(i=>{const d=val(i)-(+i.cost||0);
+  $('stk').innerHTML=`<div class="sech"><h2>Private stock<small>${all.length?all.length+(all.length===1?' holding':' holdings'):'none yet'}</small></h2>${all.length?`<b id="stktot">${usd(st)}</b>`:''}</div>`
+   +(all.length?`<p class="none">Paid ${usd(sc)} · Gain or loss <span class="${g>=0?'up':'down'}">${sign(g)}</span></p>`+S.map(i=>{const d=val(i)-(+i.cost||0);
       return `<button type="button" class="srow" data-k="${i.id}"><b>${esc(i.name)}</b><span class="v">${usd(val(i))}</span><small>${shr(i.shares)} shares at ${usd2(+i.value||0)}</small><small class="r ${d>=0?'up':'down'}">${sign(d)}</small><small style="grid-column:1/-1">${i.vdate?'Price as of '+fmtDate(i.vdate+'T12:00:00'):'No price date'} · ${KSRC[i.vsrc]||KSRC.own}${kOld(i)?' · <span class="old">over a year old, worth checking</span>':''}</small></button>`}).join('')
-     :`<p class="none">Shares that are not traded publicly, such as stock in a local bank. They get their own total and are added to an overall total.</p>`);
+     :`<p class="none">Shares that are not traded publicly, such as stock in a local bank. Use Add stock above. They count toward your vault total under Private stock.</p>`);
 }
 function openStock(id){
   const i=id?items.find(x=>x.id==id&&x.kind==='stock'):null;kid=i?i.id:0;

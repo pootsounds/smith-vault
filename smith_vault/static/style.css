@@ -12,14 +12,18 @@ body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.5 var(--san
 .spot span{font-size:12px;color:var(--mute);display:flex;align-items:center;gap:6px}
 .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
 .spot input{width:100%;background:none;border:0;color:var(--text);font:600 17px var(--sans);padding:2px 0;outline-offset:2px}
-.hero{padding:44px 0 30px;border-bottom:1px solid var(--line)}
+.hero{padding:40px 0 28px;border-bottom:1px solid var(--line)}
 .hero small{color:var(--mute);font-size:14px}
 .total{font:600 clamp(48px,11vw,92px)/1 var(--num);font-variant-numeric:var(--numv);margin:6px 0 14px;letter-spacing:-.01em;background:linear-gradient(100deg,var(--gold2),var(--gold) 35%,#f3dc9c 55%,var(--gold) 75%,var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{display:flex;gap:34px;flex-wrap:wrap}
-.sub div{min-width:110px}.sub b{display:block;font:600 22px var(--num);font-variant-numeric:var(--numv)}
+.sub{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:14px 20px}
+.sub div{min-width:0}.sub b{display:block;font:600 22px var(--num);font-variant-numeric:var(--numv)}
 .up{color:var(--up)}.down{color:var(--down)}
 .mix{margin:26px 0 8px;display:flex;gap:2px;height:10px;border-radius:5px;overflow:hidden;background:var(--line)}
-.gch{margin-top:26px;padding-top:20px;border-top:1px solid var(--line)}
+.gch{padding:24px 0 26px;border-bottom:1px solid var(--line)}
+.gch:empty{display:none}
+.mkt{padding:24px 0 22px;border-bottom:1px solid var(--line)}
+.mkt .spstat{margin:8px 2px 0}
+.mkt .gsr{margin-top:12px}
 .glh{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:12px}
 .glh h2{font:600 15px var(--serif);letter-spacing:.04em;margin:0;color:var(--text)}
 .glh small{font-size:12px;color:var(--mute)}
@@ -45,7 +49,14 @@ body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.5 var(--san
 .glax{display:grid;grid-template-columns:minmax(78px,112px) 1fr minmax(74px,96px);gap:12px;font-size:11px;color:var(--mute);margin-top:2px}
 .glax span:nth-child(2){display:flex;justify-content:space-between}
 .legend{display:flex;gap:18px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
-.tabs{display:flex;gap:8px;margin:30px 0 16px;flex-wrap:wrap;align-items:center}
+.hold{display:flex;justify-content:space-between;align-items:center;gap:10px 16px;flex-wrap:wrap;margin:30px 0 14px}
+.hold h2{font:600 28px var(--serif);margin:0}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts button{background:none;border:1px solid var(--line);color:var(--mute);padding:7px 15px;border-radius:20px;font:500 13px var(--sans);cursor:pointer}
+.acts button:hover{border-color:var(--gold);color:var(--gold)}
+.tabs{display:flex;gap:8px;margin:0 0 14px;overflow-x:auto;scrollbar-width:none;padding:3px 2px}
+.tabs::-webkit-scrollbar{display:none}
+.tabs button{flex:0 0 auto}
 .tabs button{background:none;border:1px solid var(--line);color:var(--mute);padding:7px 15px;border-radius:20px;font:500 13px var(--sans);cursor:pointer}
 .tabs button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
 .add{margin-left:auto;background:linear-gradient(135deg,var(--gold),var(--gold2))!important;color:var(--ongold)!important;border:0!important;font-weight:600!important}
@@ -235,17 +246,12 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 [data-art=mark] .art.tall{height:260px;width:calc(260px * var(--ar,.64));right:-40px;border-radius:16px}
 [data-art=medal] .art.tall{height:92px;width:calc(92px * var(--ar,.64));bottom:34px;border-radius:9px;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
 
-/* private stock: its own total, and an overall total with the vault */
-.stk{padding:22px 0 24px;border-bottom:1px solid var(--line)}
-.stk .ovr{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 28px;margin-bottom:18px}
-.stk .ovr small{display:block;color:var(--mute);font-size:13px}
-.stk .ovr b{font:600 22px var(--num);font-variant-numeric:var(--numv)}
-.stk .ovr .big b{font-size:30px;color:var(--gold)}
-.stk .ovr .op{color:var(--mute);font-size:20px;align-self:flex-end;padding-bottom:2px}
-.stk .sh{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px}
-.stk .sh h2{font:600 15px var(--serif);letter-spacing:.04em;margin:0}
-.stk .sh button{padding:7px 14px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font:14px var(--sans);cursor:pointer}
-.stk .sh button:hover{border-color:var(--gold2)}
+/* private stock: listed after the other holdings, with the same section header */
+.stk:empty{display:none}
+.stk .sech .r{display:flex;align-items:baseline;gap:14px}
+.stk .sech button{padding:6px 13px;border:1px solid var(--line);border-radius:20px;background:none;color:var(--mute);font:500 13px var(--sans);cursor:pointer}
+.stk .sech button:hover{border-color:var(--gold);color:var(--gold)}
+.stk .none{color:var(--mute);font-size:13.5px;margin:0 0 4px}
 .stk .srow{display:grid;grid-template-columns:1fr auto;gap:2px 16px;width:100%;text-align:left;padding:12px 14px;margin-top:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font:14px var(--sans);cursor:pointer}
 .stk .srow:hover{border-color:var(--gold2)}
 .stk .srow b{font:600 16px var(--sans)}
@@ -259,7 +265,9 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 #khist td{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
 #khist td:last-child{text-align:right;color:var(--text)}
 .stk .srow small.up{color:var(--up)}.stk .srow small.down{color:var(--down)}
-.parts{display:flex;flex-wrap:wrap;gap:10px;margin:2px 0 22px}
-.parts div{flex:1 1 140px;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:6px;background:var(--panel)}
+.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:2px 0 22px}
+.parts div{min-width:0;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:6px;background:var(--panel)}
 .parts small{display:block;font-size:12.5px;color:var(--mute)}
-.parts b{font:600 19px var(--num);font-variant-numeric:var(--numv)}
+.parts b{display:block;font:600 clamp(16px,4.6vw,22px) var(--num);font-variant-numeric:var(--numv);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.parts .pp{font-size:11.5px;margin-top:2px}
+@media (max-width:420px){.parts div{padding:9px 10px}}

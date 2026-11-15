@@ -19,9 +19,6 @@
 <body>
 <div class="wrap">
   <div class="bar"><span class="brand" aria-label="Smith Vault &amp; Co. Ledger. Coin, bullion, currency"><span class="bn">Smith Vault</span><span class="co">&amp; Co. Ledger</span><span class="tl">Coin · Bullion · Currency</span></span><div class="bt"><button id="privBtn" class="ico" type="button" aria-pressed="false" aria-label="Hide dollar amounts"></button><div class="menuwrap"><button id="menuBtn" class="ico" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div id="menu" role="menu" hidden><button type="button" role="menuitem" id="lookBtn">Appearance</button><button type="button" role="menuitem" id="dataBtn">Data and security</button><button type="button" role="menuitem" id="outBtn" hidden>Sign out</button></div></div></div></div>
-  <div class="spot" id="spot"></div>
-  <p class="spstat" id="spstat" role="status"></p>
-  <div class="gsr" id="gsr" hidden></div>
   <section class="hero">
     <small>Total vault value</small>
     <div class="total" id="total">$0</div>
@@ -29,12 +26,19 @@
     <div class="sub" id="sub"></div>
     <div class="mix" id="mix"></div>
     <div class="legend" id="legend"></div>
-    <div class="gch" id="gch"></div>
   </section>
-  <section class="stk" id="stk" aria-label="Private stock"></section>
-  <div class="tabs" id="tabs"></div>
+  <section class="mkt" aria-label="Spot prices">
+    <div class="glh"><h2>Spot prices</h2><small>Per troy ounce. Tap a price to type your own.</small></div>
+    <div class="spot" id="spot"></div>
+    <p class="spstat" id="spstat" role="status"></p>
+    <div class="gsr" id="gsr" hidden></div>
+  </section>
+  <section class="gch" id="gch"></section>
+  <div class="hold"><h2>Holdings</h2><div class="acts" id="acts"></div></div>
+  <div class="tabs" id="tabs" role="group" aria-label="Show"></div>
   <div class="finder"><input id="q" type="search" placeholder="Search name, year, mint, grade, dealer" aria-label="Search your vault" autocomplete="off"><select id="sort" aria-label="Sort"><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="loss">Biggest loss</option><option value="name">Name, A to Z</option><option value="recent">Recently added</option></select></div>
   <div id="grid"></div>
+  <section class="stk" id="stk" aria-label="Private stock"></section>
   <div class="sold" id="sold"></div>
   <p class="note">Bullion is valued at the spot prices above. A coin is worth the higher of your own grade price or its silver melt value. Paper currency is worth the value you enter. Private stock is worth your shares times the price you enter. Your vault is stored on your own server.</p>
 </div>
