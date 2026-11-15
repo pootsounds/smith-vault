@@ -136,6 +136,10 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     const bk = stU.items.find(i => i.kind === 'stock');
     ok('update price keeps the old price and records the dividend', bk.value === 47.25 && bk.vsrc === 'dividend' && bk.vhist.length === 2 && bk.vhist[1].p === 45 && bk.divs.length === 1 && bk.divs[0].ps === 0.5 && bk.divs[0].sh === 100, JSON.stringify(bk));
     ok('dividends received are shown', /Dividends received \$50\.00/.test(await p.textContent('#stk')));
+    await p.click('[data-k]'); await p.waitForTimeout(150); await p.mouse.click(3, 3); await p.waitForTimeout(200);
+    ok('stock card closes when clicking outside it', !(await p.$eval('#kdlg', d => d.open)));
+    await p.click('[data-ku]'); await p.waitForTimeout(150); await p.mouse.click(3, 3); await p.waitForTimeout(200);
+    ok('update price card closes when clicking outside it', !(await p.$eval('#udlg', d => d.open)));
     await p.click('[data-k]'); await p.click('#kdel'); await p.fill('#rtype', 'remove'); await p.click('#rgo'); await p.waitForTimeout(400);
     ok('private stock can be removed', !(await p.$('[data-k]')));
     ok('no update notice when nothing is waiting', await p.$eval('#updbar', e => e.hidden));

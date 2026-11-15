@@ -369,7 +369,7 @@ document.addEventListener('click',e=>{
   if(t.id==='lookBtn'){closeMenu();$('ldlg').showModal()}
   if(t.id==='lclose')$('ldlg').close();
   const pc=t.closest('[data-picclear]');if(pc)clearPicture(pc.dataset.picclear);
-  if(t.tagName==='DIALOG'&&(t.id==='ldlg'||t.id==='gdlg'||t.id==='idlg'||t.id==='ddlg')){const r=t.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)t.close()}
+  if(t.tagName==='DIALOG'&&(t.id==='ldlg'||t.id==='gdlg'||t.id==='idlg'||t.id==='ddlg'||t.id==='kdlg'||t.id==='udlg')){const r=t.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)t.close()}
   if(t.id==='gpBtn'){gdraw();$('gdlg').showModal()}
   if(t.id==='gclose')$('gdlg').close();
   if(t.dataset.del)askRemove(t.dataset.del);
