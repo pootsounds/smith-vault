@@ -255,7 +255,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('manifest has name and icons', mf.short_name === 'Vanderbilt-Smythe Vault' && mf.icons.length === 3);
     for (const f of ['icon-192.png', 'icon-512.png', 'apple-touch-icon.png']) ok('icon ' + f, (await ctx.request.get(base + '/' + f)).ok());
     const sw = await (await ctx.request.get(base + '/sw.js')).text();
-    ok('service worker carries the version', /^const VERSION = "0\.1\.0/.test(sw), sw.slice(0, 60));
+    ok('service worker carries the version', sw.startsWith('const VERSION = "' + fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim()), sw.slice(0, 60));
 
     // the version banner appears if the server reports a different version
     await p.evaluate(() => { ver = 'old'; }); await p.evaluate(() => poll()); await p.waitForTimeout(300);
