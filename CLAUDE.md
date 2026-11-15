@@ -45,6 +45,10 @@ tests/                   unittest suite + e2e.js (real browser against the real 
 Data flow: the browser keeps `items` in memory; `save()` sends only the changes to `POST /api/sync`; other devices pick them up
 through `GET /api/rev` polling. `nimg` on an item (Numista picture, credit, license, and picture width/height `w`/`h`) is owned by the server. Any real picture (Numista or your own) gets a wide frame with its own proportions when it is at least 1.12 times wider, or 1.12 times taller, than square (sizes come from `nimg.w`/`h` or are measured in the browser); the drawn placeholder uses the name (bar, ingot, brick).
 
+## Versions
+
+The version number is in the `VERSION` file (the app shows it with the git hash). Version 1.0.0 is tagged `v1.0.0`: the defined starting point. For a later release, change `VERSION`, commit, then tag `vX.Y.Z` and push the tag.
+
 ## Before every push
 
 ```
