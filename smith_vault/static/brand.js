@@ -7,7 +7,7 @@
     document.querySelectorAll('.bn').forEach(function (e) { e.textContent = name + ' Vault'; });
     document.querySelectorAll('.brand').forEach(function (b) {
       b.classList.toggle('long', name.length > 9);
-      if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', name + ' Vault & Co. Ledger. Coin, bullion, currency');
+      if (b.hasAttribute('aria-label')) b.setAttribute('aria-label', name + ' Vault & Co. Ledger. Est. Record of Fine Holdings');
     });
     document.title = document.title.replace(/(^|· )[^·]*Vault & Co\. Ledger/, function (m, p) { return p + name + ' Vault & Co. Ledger'; });
     var m = document.querySelector('meta[name="apple-mobile-web-app-title"]');

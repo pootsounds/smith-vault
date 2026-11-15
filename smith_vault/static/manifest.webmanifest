@@ -1,7 +1,7 @@
 {
   "name": "Smith Vault & Co. Ledger",
   "short_name": "Smith Vault",
-  "description": "Coin, bullion and currency ledger",
+  "description": "A record of metals, coins, currency and private stock",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
