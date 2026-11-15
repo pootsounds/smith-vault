@@ -130,16 +130,33 @@ def api_rev(h, q, body):
             "update": {"behind": UPD["behind"], "changes": UPD["changes"][:5], "can": update.enabled()}}
 
 
+_upd_lock = threading.Lock()
+
+
+def check_updates_now(min_gap=60):
+    """Look on GitHub right away (used when the page is opened or refreshed). Checks at most once a
+    minute however many pages open, and never two at the same time."""
+    if update.is_repo() and time.time() - UPD["checked"] >= min_gap and _upd_lock.acquire(blocking=False):
+        try:
+            r = update.check()
+            UPD.update(behind=r["behind"] if not r["ahead"] else 0, changes=r["changes"], checked=time.time())
+        except Exception as e:
+            UPD["checked"] = time.time()
+            print("update check:", e, file=sys.stderr)
+        finally:
+            _upd_lock.release()
+    return {"behind": UPD["behind"], "changes": UPD["changes"][:5], "can": update.enabled()}
+
+
+def api_update_status(h, q, body):
+    return check_updates_now()
+
+
 def _update_watch(stop, every=1800):
     """Looks on GitHub for a newer version every 30 minutes. Nothing is installed here;
     the app shows a notice with an Update button only when something new is waiting."""
     while True:
-        try:
-            if update.is_repo():
-                r = update.check()
-                UPD.update(behind=r["behind"] if not r["ahead"] else 0, changes=r["changes"], checked=time.time())
-        except Exception as e:
-            print("update check:", e, file=sys.stderr)
+        check_updates_now(min_gap=0)
         if stop.wait(every):
             return
 
@@ -324,7 +341,7 @@ ROUTES = {
     ("GET", "/api/auth"): (api_auth, 0), ("POST", "/api/login"): (api_login, 5_000),
     ("POST", "/api/setup"): (api_setup, 5_000), ("POST", "/api/auth/change"): (api_auth_change, 5_000),
     ("POST", "/api/logout"): (api_logout, 0),
-    ("GET", "/api/update/check"): (api_update_check, 0), ("POST", "/api/update/apply"): (api_update_apply, 0),
+    ("GET", "/api/update/check"): (api_update_check, 0), ("GET", "/api/update/status"): (api_update_status, 0), ("POST", "/api/update/apply"): (api_update_apply, 0),
 }
 
 class Handler(BaseHTTPRequestHandler):

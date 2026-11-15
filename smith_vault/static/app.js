@@ -65,7 +65,7 @@ function applyState(s){
 }
 async function boot(){
   $('boot').hidden=false;$('bootretry').hidden=true;$('bootmsg').textContent='Opening the vault…';
-  try{applyState(await api('GET','/api/state'));render();$('boot').hidden=true;startPolling()}
+  try{applyState(await api('GET','/api/state'));render();$('boot').hidden=true;startPolling();api('GET','/api/update/status').then(drawUpdBar).catch(()=>{})}
   catch(e){$('bootmsg').textContent='Cannot open the vault. '+e.message;$('bootretry').hidden=false}
 }
 /* Other devices: pick up their changes, and notice a new version of the app. */
@@ -875,13 +875,13 @@ document.addEventListener('click',e=>{const t=e.target;
 document.addEventListener('change',async e=>{if(e.target.id!=='kphoto')return;const f=e.target.files[0];if(!f)return;
   showLogo('Adding your picture…');try{kImg=await upload(await shrink(f));showLogo('Your picture. It is saved when you press Save.')}catch(err){showLogo('Could not use that picture.')}});
 
-/* the update notice: the server looks for a new version every 30 minutes and reports it with /api/rev */
+/* the update notice: the server looks for a new version every 30 minutes, and again whenever the page is opened or refreshed (at most once a minute); it is reported with /api/rev */
 let updBusy=false;
 function drawUpdBar(u){
   const b=$('updbar');if(updBusy)return;
   if(!u||!u.behind){b.hidden=true;b.innerHTML='';return}
   const what=u.changes&&u.changes.length?u.changes.slice(0,3).map(esc).join(' · '):'';
-  b.innerHTML=`<div><b>An update is ready</b>${what?`<small>${what}</small>`:''}${u.can?'':'<small>To update from here, the app needs a password. You can also run smith-vault-update on the server.</small>'}</div>`+(u.can?'<button type="button" id="updgo">Update now</button>':'');
+  b.innerHTML=`<div><b>An update is ready</b>${what?`<small>${what}</small>`:''}<small class="updnote">Checked every 30 minutes and whenever this page is opened or refreshed.</small>${u.can?'':'<small>To update from here, the app needs a password. You can also run smith-vault-update on the server.</small>'}</div>`+(u.can?'<button type="button" id="updgo">Update now</button>':'');
   b.hidden=false;
 }
 document.addEventListener('click',async e=>{if(e.target.id!=='updgo')return;

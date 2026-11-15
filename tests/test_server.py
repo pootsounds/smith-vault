@@ -532,6 +532,14 @@ class UpdateNotice(Base):
             update.check = lambda: {"behind": 3, "ahead": 1, "current": "x", "changes": ["a"]}
             server._update_watch(stop, every=0)
             self.assertEqual(self.e.req("GET", "/api/rev")[1]["update"]["behind"], 0)
+            # opening or refreshing the page checks right away, but at most once a minute
+            calls = []
+            update.check = lambda: calls.append(1) or {"behind": 1, "ahead": 0, "current": "x", "changes": ["Fresh"]}
+            server.UPD["checked"] = 0
+            s, r, *_ = self.e.req("GET", "/api/update/status")
+            self.assertEqual((s, r["behind"], r["changes"]), (200, 1, ["Fresh"]))
+            self.e.req("GET", "/api/update/status")
+            self.assertEqual(len(calls), 1)
             # a failed check (no network) leaves the notice as it was and does not crash
             update.check = lambda: (_ for _ in ()).throw(update.UpdateError("offline"))
             server._update_watch(stop, every=0)

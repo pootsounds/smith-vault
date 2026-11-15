@@ -36,7 +36,7 @@ smith_vault/media.py     picture storage and cleanup
 smith_vault/spot.py      spot providers, budgets, parsing
 smith_vault/numista.py   Numista search/attach with credit and license
 smith_vault/logo.py      company logo finder for private stock
-smith_vault/update.py    git-based self update (server checks GitHub every 30 minutes, `_update_watch`; /api/rev carries `update.behind`, and the app shows a notice with Update now only when something is waiting)
+smith_vault/update.py    git-based self update (server checks GitHub every 30 minutes, `_update_watch`, and again when a page opens or refreshes via `GET /api/update/status`, at most once a minute; /api/rev carries `update.behind`, and the app shows a notice with Update now only when something is waiting)
 smith_vault/static/      index.html, style.css, app.js, sw.js, manifest, icons
 deploy/                  install.sh, systemd unit, smith-vault-update
 tests/                   unittest suite + e2e.js (real browser against the real server)
