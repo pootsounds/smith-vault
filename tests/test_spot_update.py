@@ -6,6 +6,22 @@ from smith_vault import db, spot, update
 
 
 class LiveSource(unittest.TestCase):
+    def setUp(self):
+        self.e = Env()
+
+    def tearDown(self):
+        self.e.close()
+
+    def test_owner_chooses_how_often_the_free_source_refreshes(self):
+        s, r, *_ = self.e.req("PUT", "/api/spot/provider", {"provider": "goldapicom", "live_sec": 300})
+        self.assertEqual((s, r["live_sec"]), (200, 300))
+        self.assertEqual(spot.interval_sec("goldapicom"), 300)
+        self.assertEqual(self.e.req("PUT", "/api/spot/provider", {"provider": "goldapicom", "live_sec": 10})[0], 400)
+        self.assertEqual(self.e.req("PUT", "/api/spot/provider", {"provider": "metalcharts", "live_sec": 60})[0], 400)
+        self.assertEqual(spot.interval_sec("goldapicom"), 300)            # refused changes leave it alone
+        db.set_setting("spot_live_sec", 5)                                 # even a bad stored value is held to 30
+        self.assertEqual(spot.interval_sec("goldapicom"), 30)
+
     def test_free_source_is_30s_and_others_are_not(self):
         self.assertEqual(spot.interval_sec("goldapicom"), 30)
         self.assertGreater(spot.interval_sec("metalcharts"), 600)

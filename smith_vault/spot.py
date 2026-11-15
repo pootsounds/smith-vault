@@ -28,8 +28,20 @@ def is_live(pid=None):
     return (pid or provider_id()) in LIVE_IDS
 
 
+LIVE_MIN_SEC, LIVE_MAX_SEC = 30, 86400
+
+
+def live_sec():
+    """How often the free source refreshes, chosen by the owner. 30 seconds at the fastest."""
+    try:
+        n = int(float(get_setting("spot_live_sec", LIVE_SEC)))
+    except (TypeError, ValueError):
+        n = LIVE_SEC
+    return min(LIVE_MAX_SEC, max(LIVE_MIN_SEC, n))
+
+
 def interval_sec(pid=None):
-    return LIVE_SEC if is_live(pid) else INTERVAL_MIN * 60
+    return live_sec() if is_live(pid) else INTERVAL_MIN * 60
 MAX_BODY = 1_000_000
 GRAM_PER_TOZ = 31.1034768
 PRICE_KEYS = ("price", "value", "last", "spot", "usd", "ask", "bid")
@@ -45,7 +57,7 @@ PROVIDERS = {
                       "cap": 90, "calls": 1,
                       "note": "One call fetches all four metals. Set the budget to your plan's monthly limit."},
     "goldapicom": {"name": "gold-api.com", "site": "https://gold-api.com", "env": None, "cap": 5000, "calls": 4, "nokey": True,
-                   "note": "Free. No key or account, and no monthly limit. Prices refresh every 30 seconds while this is selected."},
+                   "note": "Free. No key or account, and no monthly limit. You choose how often prices refresh, as often as every 30 seconds."},
     "goldapi": {"name": "GoldAPI.io", "site": "https://www.goldapi.io", "env": "GOLDAPI_API_KEY",
                 "cap": 96, "calls": 4,
                 "note": "Uses four calls per refresh, one per metal. Set the budget to your plan's monthly limit."},
@@ -116,7 +128,7 @@ def _bump(pid):
     set_setting(_month_key(pid), calls_used(pid) + 1)
 
 
-def configure(pid, key=None, monthly_cap=None, custom_cfg=None):
+def configure(pid, key=None, monthly_cap=None, custom_cfg=None, live=None):
     """Choose the source and save its settings. A key of None leaves the saved key alone;
     an empty string clears it."""
     if pid not in PROVIDERS:
@@ -133,6 +145,16 @@ def configure(pid, key=None, monthly_cap=None, custom_cfg=None):
         if not 0 <= n <= 100000:
             raise ValueError("The monthly budget must be between 0 and 100000.")
         set_setting("spot_cap_" + pid, n)
+    if live is not None:
+        if not is_live(pid):
+            raise ValueError("Only the free source has a refresh time to choose.")
+        try:
+            n = int(live)
+        except (TypeError, ValueError):
+            raise ValueError("Choose how often prices refresh.")
+        if not LIVE_MIN_SEC <= n <= LIVE_MAX_SEC:
+            raise ValueError("Prices can refresh every 30 seconds at the fastest, and at least once a day.")
+        set_setting("spot_live_sec", n)
     if custom_cfg is not None:
         if pid != "custom":
             raise ValueError("Custom settings only apply to the custom source.")
@@ -183,10 +205,10 @@ def providers_info():
                     "needs_key": pid != "manual" and not p.get("nokey"),
                     "key_saved": bool(get_key(pid)) if pid != "manual" and not p.get("nokey") else False,
                     "key_from_env": bool(p.get("env") and os.environ.get(p["env"])),
-                    "configured": configured(pid), "selected": pid == cur,
+                    "configured": configured(pid), "selected": pid == cur, "live": is_live(pid),
                     "budget": {"used": calls_used(pid), "cap": cap(pid), "default_cap": p["cap"],
                                "calls_per_refresh": p["calls"]}})
-    return {"selected": cur, "providers": out, "custom": custom()}
+    return {"selected": cur, "providers": out, "custom": custom(), "live_sec": live_sec()}
 
 
 # ---------------------------------------------------------------- parsing
@@ -415,7 +437,7 @@ def _refresh(force=False):
         return {"refreshed": False, "reason": f"The monthly budget of {cap(pid)} calls for {P['name']} is used up."}
     if not configured(pid):
         raise SpotError(f"Add your {P['name']} details in settings, or choose another price source.")
-    if time.time() - _last_attempt() < (LIVE_SEC - 5 if is_live(pid) else ATTEMPT_GAP_SEC):
+    if time.time() - _last_attempt() < (live_sec() - 5 if is_live(pid) else ATTEMPT_GAP_SEC):
         return {"refreshed": False, "reason": "A fetch was just attempted. Wait a few minutes."}
     set_setting("spot_last_attempt", time.time())
     try:
@@ -455,7 +477,7 @@ def latest():
         prices, source, ts = manual(), "manual", None
     age = None if ts is None else round((time.time() - ts) / 60)
     return {"prices": prices, "source": source, "as_of": ts, "age_minutes": age,
-            "stale": age is not None and pid != "manual" and age > (10 if is_live(pid) else INTERVAL_MIN * 3),
+            "stale": age is not None and pid != "manual" and age > (max(10, live_sec() * 3 / 60) if is_live(pid) else INTERVAL_MIN * 3),
             "provider": {"id": pid, "name": PROVIDERS[pid]["name"]},
             "provider_configured": configured(pid), "credit": _credit(source),
             "budget": {"used": calls_used(pid), "cap": cap(pid)}, "manual_prices": manual()}

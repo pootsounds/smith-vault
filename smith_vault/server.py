@@ -292,7 +292,7 @@ def api_spot_providers(h, q, body):
 
 def api_spot_provider(h, q, body):
     d = json.loads(body)
-    return spot.configure(d.get("provider"), d.get("key"), d.get("monthly_cap"), d.get("custom"))
+    return spot.configure(d.get("provider"), d.get("key"), d.get("monthly_cap"), d.get("custom"), d.get("live_sec"))
 
 
 def api_update_check(h, q, body):

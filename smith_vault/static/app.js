@@ -610,7 +610,10 @@ async function drawSpot(){
   const P=spData.providers,cur=P.find(p=>p.id===spSel)||P[0];
   const chips=P.map(p=>`<button type="button" data-spsel="${p.id}" aria-pressed="${p.id===cur.id}" style="background:var(--panel);color:var(--text)"><b>${esc(p.name)}</b><small>${p.selected?'In use':!p.needs_key&&p.id!=='manual'?'Free, no key':p.configured?'Ready':p.id==='manual'?'Type prices in by hand':'Needs setup'}</small></button>`).join('');
   let f=`<p class="ld" style="margin-top:12px">${esc(cur.note)}${cur.site?` <a class="lk" style="margin:0" href="${esc(cur.site)}" target="_blank" rel="noopener">${esc(cur.site.replace('https://',''))}</a>`:''}</p>`;
-  if(cur.id!=='manual'){
+  if(cur.live){
+    const L=[[30,'30 seconds'],[60,'1 minute'],[120,'2 minutes'],[300,'5 minutes'],[900,'15 minutes'],[1800,'30 minutes'],[3600,'1 hour']],now=spData.live_sec||30;
+    f+=`<div class="spform"><label>Refresh prices every<select id="spLive">${L.map(x=>`<option value="${x[0]}"${x[0]===now?' selected':''}>${x[1]}</option>`).join('')}${L.some(x=>x[0]===now)?'':`<option value="${now}" selected>${Math.round(now/60)} minutes</option>`}</select></label><p class="use">30 seconds is the fastest. A slower pace is easier on the free service; your app checks for new prices every 15 seconds either way.</p></div>`;
+  }else if(cur.id!=='manual'){
     const b=cur.budget;
     f+=`<div class="spform">`+(!cur.needs_key?'':cur.key_from_env?`<p class="ld">The key is set in the server's .env file.</p>`:`<label>${cur.id==='custom'?'Key (optional, used where the address or header has {key})':'API key'}<input id="spKey" type="password" autocomplete="off" placeholder="${cur.key_saved?'Saved. Paste a new key to replace it':'Paste your key'}"></label>`)
       +`<label>Monthly call budget<input id="spCap" type="number" min="0" max="100000" value="${b.cap}"></label><p class="use">Used ${b.used} of ${b.cap} this month. Each refresh uses ${b.calls_per_refresh} call${b.calls_per_refresh>1?'s':''}. Set the budget to your plan's real limit so the app stops before you pay for extra.</p>`
@@ -622,7 +625,8 @@ async function drawSpot(){
 async function spSave(){
   const msg=$('spmsg'),cur=spData.providers.find(p=>p.id===spSel),body={provider:spSel};
   const say=(t,bad)=>{const m=$('spmsg');if(m){m.className='ld '+(bad?'errmsg':'okmsg');m.textContent=t}};
-  if(cur.id!=='manual'){const k=$('spKey');if(k&&k.value.trim())body.key=k.value.trim();const c=$('spCap');if(c&&c.value!=='')body.monthly_cap=+c.value}
+  if(cur.live&&$('spLive'))body.live_sec=+$('spLive').value;
+  else if(cur.id!=='manual'){const k=$('spKey');if(k&&k.value.trim())body.key=k.value.trim();const c=$('spCap');if(c&&c.value!=='')body.monthly_cap=+c.value}
   if(spSel==='custom')body.custom={url:$('cuUrl').value.trim(),header:$('cuHdr').value.trim(),header_value:$('cuHval').value.trim(),paths:Object.fromEntries(['gold','silver','platinum','palladium'].map(m=>[m,$('cuP_'+m).value.trim()])),unit:$('cuUnit').value,invert:$('cuInv').checked};
   let out='Saved.',bad=false;
   try{
