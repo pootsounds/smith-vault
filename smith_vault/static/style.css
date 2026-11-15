@@ -277,3 +277,9 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 .stk .sbar{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:0 14px 12px;font-size:12.5px;color:var(--mute)}
 .stk .sbar button{flex:0 0 auto;padding:6px 13px;border:1px solid var(--gold2);border-radius:20px;background:none;color:var(--gold);font:500 13px var(--sans);cursor:pointer}
 .stk .sbar button:hover{background:color-mix(in srgb,var(--gold) 12%,transparent)}
+.klogo{display:flex;align-items:center;gap:12px;margin-top:10px}
+.klogo .thumb{flex:0 0 64px;width:64px;height:64px;border-radius:12px;background:var(--bg) var(--img) center/contain no-repeat;border:1px solid var(--line)}
+#klmsg{min-height:0}
+.card .kup{position:relative;z-index:1;padding:5px 12px;border:1px solid var(--gold2);border-radius:20px;background:var(--panel);color:var(--gold);font:500 12.5px var(--sans);cursor:pointer}
+.card .kup:hover{background:color-mix(in srgb,var(--gold) 12%,var(--panel))}
+.stk .grid{margin-top:4px}

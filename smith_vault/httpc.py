@@ -16,8 +16,8 @@ _opener = urllib.request.build_opener(_NoRedirect)
 
 
 class Resp:
-    def __init__(self, status, body, ctype):
-        self.status, self.body, self.ctype = status, body, ctype
+    def __init__(self, status, body, ctype, location=""):
+        self.status, self.body, self.ctype, self.location = status, body, ctype, location
 
 
 def get(url, headers=None, params=None, timeout=20, max_bytes=1_000_000):
@@ -33,7 +33,8 @@ def get(url, headers=None, params=None, timeout=20, max_bytes=1_000_000):
     with r:
         body = r.read(max_bytes + 1)
         ctype = r.headers.get("Content-Type", "")
+        location = r.headers.get("Location", "") or ""
         status = getattr(r, "status", None) or r.getcode()
     if len(body) > max_bytes:
         raise TooLarge()
-    return Resp(status, body, ctype)
+    return Resp(status, body, ctype, location)

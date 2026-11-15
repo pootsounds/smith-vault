@@ -321,7 +321,7 @@ document.addEventListener('click',e=>{
   if(t.id==='rgo')doRemove();
   const gb=t.closest('[data-group]');if(gb){detail(gb.dataset.group,'group');if(!$('idlg').open)$('idlg').showModal()}
   const en=t.closest('[data-entry]');if(en)detail(en.dataset.entry,'entry');
-  const cd=t.closest('.card');if(cd&&!t.closest('button,a')){detail(cd.dataset.id,'group');if(!$('idlg').open)$('idlg').showModal()}
+  const cd=t.closest('.card');if(cd&&!cd.dataset.k&&!t.closest('button,a')){detail(cd.dataset.id,'group');if(!$('idlg').open)$('idlg').showModal()}
   if(t.id==='iclose')$('idlg').close();
   if(t.dataset.idel)askRemove(t.dataset.idel);
   if(t.dataset.t){tab=t.dataset.t;render()}
@@ -730,7 +730,7 @@ const FS=[['Heritage',CG,MA,0],['Heritage, lining numbers',CG,MA,1],['Playfair',
 const PROF=[['Heritage vault',0,0],['Midnight banker',1,2],['Emerald estate',2,3],['Roman treasury',3,4],['Counting house',4,5],['Daylight ledger',5,1],['Pearl exchange',6,2],['Garden ledger',7,5],['Blush atelier',8,3],['Sandstone archive',9,4],['Sky bank',10,6]];
 let fi=0,pi=0,si=0,ai=0;try{const L=JSON.parse(localStorage.getItem('vault-look')||'null');if(L){pi=L.p|0;si=L.s|0;fi=L.n|0;ai=L.a|0}}catch(e){}
 const ART=[['Quarter medallion','corner','A quarter of the coin in the lower corner'],['Soft watermark','mark','Large, faint, and monochrome'],['Gilded medal','medal','A small round medal with a metal ring'],['Edge fade','fade','The image fades in from the right edge'],['No images','off','Clean cards, text only']];
-const MC={gold:['#f3d77a','#926c1c'],silver:['#f7f9fc','#8a919c'],platinum:['#a9d0f5','#3b6fa3'],palladium:['#d3c0f5','#6f4fb0'],paper:['#f2a782','#8f4426']};
+const MC={gold:['#f3d77a','#926c1c'],silver:['#f7f9fc','#8a919c'],platinum:['#a9d0f5','#3b6fa3'],palladium:['#d3c0f5','#6f4fb0'],paper:['#f2a782','#8f4426'],stock:['#9fe0d0','#2f7d6d']};
 const POL=[['all','Numista, then mine','Numista pictures fill in wherever you have not added your own'],['licensed_only','Openly licensed only','Only Numista pictures whose license is stated'],['off','Only my pictures','Never download or show Numista pictures']];
 const gph=g=>typeImg[groupKey(g[0])]||(g.find(x=>x.img)||{}).img||g.map(nimgUrl).find(Boolean)||ph(g[0]);
 const isBar=i=>!!i&&i.kind==='bullion'&&/\b(bars?|ingots?|bricks?)\b/i.test(i.name||'');
@@ -750,6 +750,7 @@ const arSt=(g,url)=>{const a=arOf(g,url);return a?';--ar:'+a.toFixed(3):''};
 const arCls=(g,url)=>{const a=arOf(g,url);return a>1?' bar':a>0?' tall':''};
 const ph=i=>{if(i.img)return i.img;const t=typeImg[groupKey(i)];if(t)return t;const nu=nimgUrl(i);if(nu)return nu;const c=MC[bucket(i)],d=`<defs><radialGradient id='g' cx='.35' cy='.3' r='.9'><stop offset='0' stop-color='${c[0]}'/><stop offset='1' stop-color='${c[1]}'/></radialGradient></defs>`;
   if(!i.img&&isBar(i))return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'>${d}<polygon points='34,12 166,12 192,44 8,44' fill='${c[0]}'/><rect x='8' y='44' width='184' height='64' rx='6' fill='url(#g)'/><rect x='24' y='56' width='152' height='40' rx='3' fill='none' stroke='${c[1]}' stroke-width='2.5' opacity='.65'/><rect x='46' y='68' width='108' height='5' rx='2' fill='${c[1]}' opacity='.5'/><rect x='64' y='80' width='72' height='5' rx='2' fill='${c[1]}' opacity='.5'/></svg>`).replace(/'/g,'%27');
+  if(i.kind==='stock')return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>${d}<rect x='22' y='34' width='156' height='132' rx='8' fill='url(#g)'/><rect x='34' y='46' width='132' height='108' rx='4' fill='none' stroke='${c[1]}' stroke-width='2.5' opacity='.7'/><rect x='56' y='64' width='88' height='7' rx='3' fill='${c[1]}' opacity='.6'/><rect x='68' y='80' width='64' height='5' rx='2' fill='${c[1]}' opacity='.45'/><circle cx='100' cy='120' r='18' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.7'/><path d='M92 120l6 6 11-13' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.7'/></svg>`).replace(/'/g,'%27');
   const b=i.kind==='note'?`<rect x='14' y='50' width='172' height='100' rx='8' fill='url(#g)'/><rect x='26' y='62' width='148' height='76' rx='4' fill='none' stroke='${c[1]}' stroke-width='2' opacity='.7'/><circle cx='100' cy='100' r='24' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.7'/>`:`<circle cx='100' cy='100' r='96' fill='url(#g)'/><circle cx='100' cy='100' r='84' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.6'/><circle cx='100' cy='100' r='62' fill='none' stroke='${c[1]}' stroke-width='2' opacity='.45'/><path d='M100 60l9 26 27 1-21 17 8 27-23-15-23 15 8-27-21-17 27-1z' fill='${c[1]}' opacity='.6'/>`;
   return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>${d}${b}</svg>`).replace(/'/g,'%27')};
 function shrink(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*k);c.height=Math.max(1,im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.82)};im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(f)})}
@@ -776,22 +777,23 @@ const KSRC={sale:'last known sale',dividend:'quarterly dividend statement',book:
 const shr=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:4});
 const kOld=i=>!i.vdate||(Date.now()-new Date(i.vdate+'T12:00:00').getTime())>365*864e5;
 let kid=0;
+function stockCard(i){
+  const v=val(i),d=v-(+i.cost||0),dv=divTot(i),url=ph(i);
+  return `<article class="card stkcard" data-k="${i.id}" style="--c:var(--stock)"><div class="art${arCls([i],url)}" style="--img:url('${url}')${arSt([i],url)}"></div><h3><button type="button" class="open" data-k="${i.id}">${esc(i.name)}</button></h3><p>${shr(i.shares)} shares at ${usd2(+i.value||0)}</p><p>${i.vdate?'Price as of '+fmtDate(i.vdate+'T12:00:00'):'No price date'} · ${KSRC[i.vsrc]||KSRC.own}${kOld(i)?' · <span class="old">over a year old</span>':''}</p>${dv?`<p>Dividends received ${usd2(dv)}</p>`:''}<div class="row"><b>${usd2(v)}</b></div><div class="foot"><button type="button" class="lk kup" data-ku="${i.id}">Update price</button><span class="gain ${d>=0?'g':'l'}" aria-label="${d>=0?'Gain':'Loss'} since purchase">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div></article>`;
+}
 function renderStock(){
   if(tab!=='all'&&tab!=='stock'){$('stk').innerHTML='';return}
   const all=stocks(),S=all.filter(i=>!qstr||i.name.toLowerCase().includes(qstr.toLowerCase())).sort((a,b)=>val(b)-val(a));
   if(qstr&&!S.length){$('stk').innerHTML='';return}
-  const st=all.reduce((a,i)=>a+val(i),0),sc=all.reduce((a,i)=>a+(+i.cost||0),0),g=st-sc;
-  const sign=d=>(d>=0?'+':'−')+usd(Math.abs(d));
+  const st=all.reduce((a,i)=>a+val(i),0);
   $('stk').innerHTML=`<div class="sech"><h2>Private stock<small>${all.length?all.length+(all.length===1?' holding':' holdings'):'none yet'}</small></h2>${all.length?`<b id="stktot">${usd(st)}</b>`:''}</div>`
-   +(all.length?`<p class="none">Paid ${usd(sc)} · Gain or loss <span class="${g>=0?'up':'down'}">${sign(g)}</span></p>`+S.map(i=>{const d=val(i)-(+i.cost||0);
-      const dv=divTot(i);
-      return `<div class="sitem"><button type="button" class="srow" data-k="${i.id}"><b>${esc(i.name)}</b><span class="v">${usd(val(i))}</span><small>${shr(i.shares)} shares at ${usd2(+i.value||0)}</small><small class="r ${d>=0?'up':'down'}">${sign(d)}</small><small style="grid-column:1/-1">${i.vdate?'Price as of '+fmtDate(i.vdate+'T12:00:00'):'No price date'} · ${KSRC[i.vsrc]||KSRC.own}${kOld(i)?' · <span class="old">over a year old, worth checking</span>':''}</small></button><div class="sbar"><span>${dv?'Dividends received '+usd2(dv):''}</span><button type="button" data-ku="${i.id}">Update price</button></div></div>`}).join('')
+   +(all.length?`<div class="grid">${S.map(stockCard).join('')}</div>`
      :`<p class="none">Shares that are not traded publicly, such as stock in a local bank. Use Add stock above. They count toward your vault total under Private stock.</p>`);
 }
 function openStock(id){
   const i=id?items.find(x=>x.id==id&&x.kind==='stock'):null;kid=i?i.id:0;
   $('ktitle').textContent=i?'Edit private stock':'Add private stock';$('kmsg').textContent='';$('kdel').hidden=!i;
-  $('kname').value=i?i.name:'';$('kshares').value=i?i.shares:'';$('kprice').value=i?i.value:'';$('kvdate').value=i?(i.vdate||''):today();
+  $('kname').value=i?i.name:'';$('ksite').value=i&&i.site?i.site.replace(/^https:\/\//,'').replace(/\/$/,''):'';kImg=i&&i.img||'';$('kphoto').value='';showLogo(kImg?'':'');$('kshares').value=i?i.shares:'';$('kprice').value=i?i.value:'';$('kvdate').value=i?(i.vdate||''):today();
   $('kvsrc').value=i&&KSRC[i.vsrc]?i.vsrc:'sale';$('kcost').value=i?(i.cost||0):0;$('kdate').value=i?(i.date||''):'';$('knotes').value=i?(i.notes||''):'';
   const h=i&&i.vhist&&i.vhist.length?[...i.vhist].reverse():[];
   const dl=i&&i.divs&&i.divs.length?[...i.divs].reverse():[];
@@ -803,15 +805,16 @@ function saveStock(){
   if(!name){$('kmsg').textContent='Enter the company name.';return}
   if(!(shares>0)){$('kmsg').textContent='Enter how many shares you hold.';return}
   if(!(price>=0)||$('kprice').value===''){$('kmsg').textContent='Enter a price per share.';return}
-  const f={name,shares,value:price,vdate:$('kvdate').value||today(),vsrc:$('kvsrc').value,cost:Math.max(0,+$('kcost').value||0),date:$('kdate').value||'',notes:$('knotes').value.trim()};
+  const f={site:kSite(),img:kImg||undefined,name,shares,value:price,vdate:$('kvdate').value||today(),vsrc:$('kvsrc').value,cost:Math.max(0,+$('kcost').value||0),date:$('kdate').value||'',notes:$('knotes').value.trim()};
   const ex=kid?items.find(x=>x.id==kid):null;
-  if(ex){if(+ex.value!==price&&ex.value!=null){ex.vhist=(ex.vhist||[]).concat({d:ex.vdate||today(),p:+ex.value,src:ex.vsrc||'own'}).slice(-60)}Object.assign(ex,f)}
+  if(!f.img)delete f.img;
+  if(ex){if(!kImg)delete ex.img;if(+ex.value!==price&&ex.value!=null){ex.vhist=(ex.vhist||[]).concat({d:ex.vdate||today(),p:+ex.value,src:ex.vsrc||'own'}).slice(-60)}Object.assign(ex,f)}
   else{let id=Date.now();while(items.some(x=>x.id===id))id++;items.push(Object.assign({id,added:Date.now(),kind:'stock',qty:1,dealer:'',cert:'',loc:'',vhist:[]},f))}
   save();render();$('kdlg').close();
 }
 document.addEventListener('click',e=>{const t=e.target;
   if(t.id==='kadd')openStock(0);
-  const r=t.closest&&t.closest('[data-k]');if(r)openStock(r.dataset.k);
+  const r=t.closest&&!t.closest('[data-ku]')&&t.closest('[data-k]');if(r)openStock(r.dataset.k);
   if(t.id==='kcancel')$('kdlg').close();
   if(t.id==='kgo')saveStock();
   if(t.id==='kdel'&&kid){$('kdlg').close();askRemove(kid)}
@@ -841,9 +844,26 @@ function saveUpdate(){
   save();render();$('udlg').close();
 }
 document.addEventListener('click',e=>{const t=e.target;
-  const u=t.closest&&t.closest('[data-ku]');if(u)openUpdate(u.dataset.ku);
+  const u=t.closest&&t.closest('[data-ku]');if(u){openUpdate(u.dataset.ku);return}
   if(t.id==='ucancel')$('udlg').close();
   if(t.id==='ugo')saveUpdate();
 });
 document.addEventListener('input',e=>{if(['uprice','udiv'].includes(e.target.id))updHint()});
 document.addEventListener('change',e=>{if(e.target.id==='usrc')updHint()});
+
+/* company logo: found on the company's own website by the server, or the owner's own picture */
+let kImg='';
+const kSite=()=>{const v=$('ksite').value.trim();return v?(/^https?:\/\//i.test(v)?v.replace(/^http:/i,'https:'):'https://'+v):''};
+function showLogo(msg){$('kpic').hidden=!kImg&&!msg;$('kthumb').style.setProperty('--img',kImg?`url('${kImg}')`:'none');$('kthumb').hidden=!kImg;$('klmsg').textContent=msg||'';$('krmlogo').hidden=!kImg}
+async function findLogo(){
+  const v=$('ksite').value.trim();if(!v){showLogo('Enter the company website first, like fcbank.com.');return}
+  $('klogo').disabled=true;showLogo('Looking for a logo…');
+  try{const r=await api('POST','/api/logo',{site:v});kImg=r.img;showLogo('Found on '+v.replace(/^https?:\/\//,'').replace(/\/.*$/,'')+'. It is saved when you press Save.')}
+  catch(e){showLogo(e.message)}finally{$('klogo').disabled=false}
+}
+document.addEventListener('click',e=>{const t=e.target;
+  if(t.id==='klogo')findLogo();
+  if(t.id==='krmlogo'){kImg='';showLogo('')}
+});
+document.addEventListener('change',async e=>{if(e.target.id!=='kphoto')return;const f=e.target.files[0];if(!f)return;
+  showLogo('Adding your picture…');try{kImg=await upload(await shrink(f));showLogo('Your picture. It is saved when you press Save.')}catch(err){showLogo('Could not use that picture.')}});

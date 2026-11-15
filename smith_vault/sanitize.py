@@ -102,7 +102,8 @@ def item(r, taken, now_ms=None, img_fn=media.normalize):
             if isinstance(v, dict) and ymd(v.get("d")) and 0 < num(v.get("ps"), -1) < 1e6 and 0 <= num(v.get("sh"), -1) < 1e9:
                 divs.append({"d": ymd(v["d"]), "ps": round(num(v["ps"]), 4), "sh": num(v["sh"])})
         it.update(shares=min(1e9, max(0.0, num(r.get("shares")))), value=min(1e9, max(0.0, num(r.get("value")))),
-                  vdate=ymd(r.get("vdate")), vsrc=r.get("vsrc") if r.get("vsrc") in STOCK_SRC else "own", vhist=hist, divs=divs)
+                  vdate=ymd(r.get("vdate")), vsrc=r.get("vsrc") if r.get("vsrc") in STOCK_SRC else "own", vhist=hist, divs=divs,
+                  site=https_url(r.get("site")))
     else:
         it.update(series=txt(r.get("series")), grade=txt(r.get("grade"), 40), value=max(0.0, num(r.get("value"))))
         if k == "coin":
