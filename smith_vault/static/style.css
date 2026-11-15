@@ -82,7 +82,7 @@ dialog input,dialog select{width:100%;margin-top:4px;padding:9px 10px;background
 .eb{float:right;color:var(--gold);font-size:12px}
 .bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
 .brand{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:9px;row-gap:7px;line-height:1}
-.brand .tl{flex-basis:100%;font:600 10.5px var(--sans);letter-spacing:.3em;text-transform:uppercase;color:var(--gold);opacity:.9}
+.brand .tl{flex-basis:100%;font:600 10.5px var(--sans);letter-spacing:.14em;color:var(--gold);opacity:.9}
 .brand .bn{font:400 36px/1 'Abril Fatface',Georgia,serif;letter-spacing:.01em;background:linear-gradient(135deg,var(--gold),var(--gold2));-webkit-background-clip:text;background-clip:text;color:transparent}
 .brand .co{font:600 17px var(--serif);color:var(--gold)}
 .bar button{background:none;border:1px solid var(--line);color:var(--text);padding:7px 15px;border-radius:20px;font:500 13px var(--sans);cursor:pointer}
@@ -190,7 +190,7 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 .lockbox .go{width:100%;padding:11px;border:0;border-radius:6px;background:linear-gradient(135deg,var(--gold),var(--gold2));color:var(--ongold);font:600 14px var(--sans);cursor:pointer}
 [data-locked] .wrap{visibility:hidden}
 .bar{flex-wrap:wrap;gap:10px 12px}
-@media (max-width:480px){.brand .bn{font-size:31px}.brand .co{font-size:15px}.brand .tl{letter-spacing:.17em;font-size:9.5px;white-space:nowrap}.bar button{padding:7px 12px}.bar .ico{padding:7px 10px}}
+@media (max-width:480px){.brand .bn{font-size:31px}.brand .co{font-size:15px}.brand .tl{letter-spacing:.08em;font-size:11px;white-space:nowrap}.bar button{padding:7px 12px}.bar .ico{padding:7px 10px}}
 /* only the item name takes the color of the item's key */
 .card h3{color:var(--c)}
 
