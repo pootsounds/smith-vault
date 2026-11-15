@@ -733,7 +733,7 @@ function L(o){return Object.assign({gold:'#926c1c',gold2:'#6b4f12',silver:'#6c72
 const CG="'Cormorant Garamond',Georgia,serif",MA="'Manrope',system-ui,sans-serif",LC="'Libre Caslon Text',Georgia,serif";
 const FS=[['Heritage',CG,MA,0],['Heritage, lining numbers',CG,MA,1],['Playfair',"'Playfair Display',Georgia,serif",MA,2],['Bodoni',"'Bodoni Moda',Georgia,serif",MA,3],['Inscription',"Cinzel,Georgia,serif",MA,4],['Caslon',LC,LC,5],['Modern',MA,MA,6]];
 const PROF=[['Heritage vault',0,0],['Midnight banker',1,2],['Emerald estate',2,3],['Roman treasury',3,4],['Counting house',4,5],['Daylight ledger',5,1],['Pearl exchange',6,2],['Garden ledger',7,5],['Blush atelier',8,3],['Sandstone archive',9,4],['Sky bank',10,6]];
-let fi=0,pi=0,si=0,ai=0;try{const L=JSON.parse(localStorage.getItem('vault-look')||'null');if(L){pi=L.p|0;si=L.s|0;fi=L.n|0;ai=L.a|0}}catch(e){}
+let fi=0,pi=0,si=0,ai=0,lo='tone';try{const L=JSON.parse(localStorage.getItem('vault-look')||'null');if(L){pi=L.p|0;si=L.s|0;fi=L.n|0;ai=L.a|0;if(['tone','gray','orig'].includes(L.l))lo=L.l}}catch(e){}
 const ART=[['Quarter medallion','corner','A quarter of the coin in the lower corner'],['Soft watermark','mark','Large, faint, and monochrome'],['Gilded medal','medal','A small round medal with a metal ring'],['Edge fade','fade','The image fades in from the right edge'],['No images','off','Clean cards, text only']];
 const MC={gold:['#f3d77a','#926c1c'],silver:['#f7f9fc','#8a919c'],platinum:['#a9d0f5','#3b6fa3'],palladium:['#d3c0f5','#6f4fb0'],paper:['#f2a782','#8f4426'],stock:['#9fe0d0','#2f7d6d']};
 const POL=[['all','Numista, then mine','Numista pictures fill in wherever you have not added your own'],['licensed_only','Openly licensed only','Only Numista pictures whose license is stated'],['off','Only my pictures','Never download or show Numista pictures']];
@@ -763,10 +763,12 @@ const upload=b=>api('POST','/api/media',b).then(r=>r.url);
 function applyFont(){const f=FONTS[fi]||FONTS[0],P=PAL[pi]||PAL[0],F=FS[si]||FS[0],s=document.documentElement.style;
   KEYS.forEach(k=>s.removeProperty('--'+k));Object.entries(P[1]).forEach(([k,v])=>s.setProperty('--'+k,v));document.documentElement.dataset.theme=P[2];s.setProperty('--ongold',P[2]==='light'?'#fff':'#1a1408');s.setProperty('--stock',P[2]==='light'?'#2f7d6d':'#4fae9b');s.colorScheme=P[2];
   s.setProperty('--serif',F[1]);s.setProperty('--sans',F[2]);s.setProperty('--num',f[1]);s.setProperty('--numv',f[2]);
-  try{localStorage.setItem('vault-look',JSON.stringify({p:pi,s:si,n:fi,a:ai}))}catch(e){}
+  try{localStorage.setItem('vault-look',JSON.stringify({p:pi,s:si,n:fi,a:ai,l:lo}))}catch(e){}
   document.documentElement.dataset.art=ART[ai][1];
+  try{if(items.length)renderStock()}catch(e){}
   $('psrc').innerHTML=POL.map(x=>`<button type="button" data-pol="${x[0]}" aria-pressed="${x[0]===settings.images_policy}" style="background:var(--panel);color:var(--text)"><b>${x[1]}</b><small>${x[2]}</small></button>`).join('');
   $('psnote').textContent='Your own pictures always come first. This is the same setting as under Numista in Data and security.';
+  $('logos').innerHTML=[['tone','One tone','Light, matches the theme'],['gray','Grayscale','Shades of gray'],['orig','Original colors','As on the website']].map(x=>`<button type="button" data-lo="${x[0]}" aria-pressed="${x[0]===lo}" style="background:var(--panel);color:var(--text)"><b>${x[1]}</b><small>${x[2]}</small></button>`).join('');
   $('arts').innerHTML=ART.map((x,k)=>`<button data-a="${k}" aria-pressed="${k===ai}" style="background:var(--panel);color:var(--text)"><b>${x[0]}</b><small>${x[2]}</small></button>`).join('');
   $('profs').innerHTML=PROF.map((r,k)=>{const A=PAL[r[1]][1],B=FS[r[2]];return `<button data-r="${k}" aria-pressed="${r[1]===pi&&r[2]===si}" style="background:${A.bg};color:${A.text};border-color:${A.line}"><b style="font-family:${B[1]}">${r[0]}</b><small style="font-family:${B[2]}">${PAL[r[1]][0]}, ${B[0]}</small></button>`}).join('');
   $('pals').innerHTML=PAL.map((x,k)=>`<button data-p="${k}" aria-pressed="${k===pi}" style="background:${x[1].bg};color:${x[1].text};border-color:${x[1].line}"><b>${x[0]}</b><span style="display:flex;gap:4px;margin-top:6px"><i style="width:18px;height:8px;background:${x[1].panel};border:1px solid ${x[1].line}"></i><i style="width:18px;height:8px;background:${x[1].gold||'#e0b341'}"></i></span></button>`).join('');
@@ -783,8 +785,8 @@ const shr=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:4});
 const kOld=i=>!i.vdate||(Date.now()-new Date(i.vdate+'T12:00:00').getTime())>365*864e5;
 let kid=0;
 function stockCard(i){
-  const v=val(i),d=v-(+i.cost||0),dv=divTot(i),url=ph(i);
-  return `<article class="card stkcard" data-k="${i.id}" style="--c:var(--stock)"><div class="art${arCls([i],url)}" style="--img:url('${url}')${arSt([i],url)}"></div><h3><button type="button" class="open" data-k="${i.id}">${esc(i.name)}</button></h3><p>${shr(i.shares)} shares at ${usd2(+i.value||0)}</p><p>${i.vdate?'Price as of '+fmtDate(i.vdate+'T12:00:00'):'No price date'} · ${KSRC[i.vsrc]||KSRC.own}${kOld(i)?' · <span class="old">over a year old</span>':''}</p>${dv?`<p>Dividends received ${usd2(dv)}</p>`:''}<div class="row"><b>${usd2(v)}</b></div><div class="foot"><button type="button" class="lk kup" data-ku="${i.id}">Update price</button><span class="gain ${d>=0?'g':'l'}" aria-label="${d>=0?'Gain':'Loss'} since purchase">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div></article>`;
+  const v=val(i),d=v-(+i.cost||0),dv=divTot(i),url=i.img?logoUrl(i.img):ph(i);
+  return `<article class="card stkcard" data-k="${i.id}" style="--c:var(--stock)"><div class="art${arCls([i],url)}${i.img&&lo!=='orig'?' logo':''}" style="--img:url('${url}')${arSt([i],url)}"></div><h3><button type="button" class="open" data-k="${i.id}">${esc(i.name)}</button></h3><p>${shr(i.shares)} shares at ${usd2(+i.value||0)}</p><p>${i.vdate?'Price as of '+fmtDate(i.vdate+'T12:00:00'):'No price date'} · ${KSRC[i.vsrc]||KSRC.own}${kOld(i)?' · <span class="old">over a year old</span>':''}</p>${dv?`<p>Dividends received ${usd2(dv)}</p>`:''}<div class="row"><b>${usd2(v)}</b></div><div class="foot"><button type="button" class="lk kup" data-ku="${i.id}">Update price</button><span class="gain ${d>=0?'g':'l'}" aria-label="${d>=0?'Gain':'Loss'} since purchase">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div></article>`;
 }
 function renderStock(){
   if(tab!=='all'&&tab!=='stock'){$('stk').innerHTML='';return}
@@ -892,3 +894,38 @@ document.addEventListener('click',async e=>{if(e.target.id!=='updgo')return;
     btn.textContent='Reload';btn.disabled=false;btn.id='';btn.onclick=()=>location.reload();
   }catch(err){updBusy=false;$('updbar').innerHTML=`<div><b>The update did not finish</b><small>${esc(err.message)}</small></div>`}
 });
+
+/* Company logos are evened out before the card style is applied: the plain background around
+   the logo is removed and the logo is redrawn in one tone (light on dark themes, dark on light
+   themes) or in gray, so a dark logo is not lost on a dark card. Done in the browser, kept in memory. */
+const toned=new Map();
+function logoUrl(url){
+  if(lo==='orig'||!/^\/media\//.test(url))return url;
+  const k=url+'|'+lo+'|'+(document.documentElement.dataset.theme||'dark'),got=toned.get(k);
+  if(got)return got==='busy'?url:got;
+  toned.set(k,'busy');
+  const im=new Image();
+  im.onload=()=>{try{toned.set(k,toneLogo(im,lo,document.documentElement.dataset.theme==='light'));renderStock()}catch(e){toned.set(k,url)}};
+  im.onerror=()=>toned.set(k,url);im.src=url;
+  return url;
+}
+function toneLogo(im,mode,light){
+  const sc=Math.min(1,256/Math.max(im.naturalWidth,im.naturalHeight)),w=Math.max(1,Math.round(im.naturalWidth*sc)),h=Math.max(1,Math.round(im.naturalHeight*sc));
+  const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.drawImage(im,0,0,w,h);
+  const D=x.getImageData(0,0,w,h),p=D.data,N=w*h;
+  // the background: transparent edges, or else the usual colour along the edges
+  let ed=0,clear=0,br=0,bg=0,bb=0,bn=0;
+  for(let y=0;y<h;y++)for(let q=0;q<w;q++){if(y&&y<h-1&&q&&q<w-1)continue;const o=(y*w+q)*4;ed++;if(p[o+3]<40){clear++;continue}br+=p[o];bg+=p[o+1];bb+=p[o+2];bn++}
+  const solid=clear/ed<.5&&bn>0;br/=bn||1;bg/=bn||1;bb/=bn||1;
+  const A=new Float32Array(N),L=new Float32Array(N);let lo2=1,hi=0,kept=0;
+  for(let n=0;n<N;n++){const o=n*4;let a=p[o+3]/255;
+    if(solid){const dd=Math.hypot(p[o]-br,p[o+1]-bg,p[o+2]-bb);a*=Math.min(1,Math.max(0,(dd-28)/60))}
+    A[n]=a;L[n]=(.2126*p[o]+.7152*p[o+1]+.0722*p[o+2])/255;if(a>.5){kept++;if(L[n]<lo2)lo2=L[n];if(L[n]>hi)hi=L[n]}}
+  if(kept<N*.01){for(let n=0;n<N;n++)A[n]=p[n*4+3]/255;lo2=0;hi=1}   // nothing stood out: keep the whole picture
+  const span=Math.max(.08,hi-lo2);
+  for(let n=0;n<N;n++){const o=n*4,t=Math.min(1,Math.max(0,(L[n]-lo2)/span));
+    const v=mode==='gray'?(light?.12+.55*t:.35+.65*t):(light?.10+.22*t:.80+.20*t);
+    p[o]=p[o+1]=p[o+2]=Math.round(255*v);p[o+3]=Math.round(255*A[n])}
+  x.putImageData(D,0,0);return c.toDataURL('image/png');
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lo]');if(!b)return;lo=b.dataset.lo;applyFont();renderStock()});
