@@ -47,7 +47,7 @@ through `GET /api/rev` polling. `nimg` on an item (Numista picture, credit, lice
 
 ## Versions
 
-The version number is in the `VERSION` file (the app shows it with the git hash). Version 1.0.0 is tagged `v1.0.0`: the defined starting point. For a later release, change `VERSION`, commit, then tag `vX.Y.Z` and push the tag.
+The version number is in the `VERSION` file (the app shows it with the git hash). 1.0.0 (commit `5468d1a`) is the defined starting point; it has no git tag (this sandbox cannot push tags or create releases, and the owner chose to leave it). For a later release, change `VERSION` and commit.
 
 ## Before every push
 
