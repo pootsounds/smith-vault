@@ -74,6 +74,7 @@ async function poll(){
   try{
     const r=await api('GET','/api/rev');
     if(ver&&r.version!==ver)$('newver').hidden=false;
+    if(r.update)drawUpdBar(r.update);
     if(r.rev!==rev){const s=await api('GET','/api/state');if(dirty())return;applyState(s);render();
       if($('idlg').open&&openId){if(items.some(x=>x.id==openId&&!x.sold))detail(openId,openMode);else $('idlg').close()}}
     else if(r.spot!==spotTs){setSpot(await api('GET','/api/spot'));render()}
@@ -867,3 +868,23 @@ document.addEventListener('click',e=>{const t=e.target;
 });
 document.addEventListener('change',async e=>{if(e.target.id!=='kphoto')return;const f=e.target.files[0];if(!f)return;
   showLogo('Adding your picture…');try{kImg=await upload(await shrink(f));showLogo('Your picture. It is saved when you press Save.')}catch(err){showLogo('Could not use that picture.')}});
+
+/* the update notice: the server looks for a new version every 30 minutes and reports it with /api/rev */
+let updBusy=false;
+function drawUpdBar(u){
+  const b=$('updbar');if(updBusy)return;
+  if(!u||!u.behind){b.hidden=true;b.innerHTML='';return}
+  const what=u.changes&&u.changes.length?u.changes.slice(0,3).map(esc).join(' · '):'';
+  b.innerHTML=`<div><b>An update is ready</b>${what?`<small>${what}</small>`:''}${u.can?'':'<small>To update from here, the app needs a password. You can also run smith-vault-update on the server.</small>'}</div>`+(u.can?'<button type="button" id="updgo">Update now</button>':'');
+  b.hidden=false;
+}
+document.addEventListener('click',async e=>{if(e.target.id!=='updgo')return;
+  const btn=e.target;updBusy=true;btn.disabled=true;btn.textContent='Updating…';
+  try{
+    const r=await api('POST','/api/update/apply');
+    if(!r.updated){updBusy=false;drawUpdBar(null);return}
+    btn.textContent='Restarting…';
+    for(let n=0;n<40;n++){await new Promise(ok=>setTimeout(ok,1500));try{const v=await fetch('/healthz',{cache:'no-store'});if(v.ok){const x=await api('GET','/api/rev');if(x.version!==ver){location.reload();return}}}catch(err){}}
+    btn.textContent='Reload';btn.disabled=false;btn.id='';btn.onclick=()=>location.reload();
+  }catch(err){updBusy=false;$('updbar').innerHTML=`<div><b>The update did not finish</b><small>${esc(err.message)}</small></div>`}
+});

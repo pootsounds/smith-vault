@@ -122,8 +122,26 @@ def api_state(h, q, body):
             "auth": {"mode": auth.mode(), "username": auth.username()}}
 
 
+UPD = {"behind": 0, "changes": [], "checked": 0}     # filled every 30 minutes by _update_watch
+
+
 def api_rev(h, q, body):
-    return {"rev": db.rev(), "version": VERSION, "spot": spot.latest()["as_of"]}
+    return {"rev": db.rev(), "version": VERSION, "spot": spot.latest()["as_of"],
+            "update": {"behind": UPD["behind"], "changes": UPD["changes"][:5], "can": update.enabled()}}
+
+
+def _update_watch(stop, every=1800):
+    """Looks on GitHub for a newer version every 30 minutes. Nothing is installed here;
+    the app shows a notice with an Update button only when something new is waiting."""
+    while True:
+        try:
+            if update.is_repo():
+                r = update.check()
+                UPD.update(behind=r["behind"] if not r["ahead"] else 0, changes=r["changes"], checked=time.time())
+        except Exception as e:
+            print("update check:", e, file=sys.stderr)
+        if stop.wait(every):
+            return
 
 
 def api_sync(h, q, body):
@@ -288,6 +306,7 @@ def api_update_apply(h, q, body):
         raise HttpError(403, "Updating from the app is turned off.")
     r = update.apply()
     if r.get("updated"):
+        UPD.update(behind=0, changes=[])
         threading.Timer(1.5, lambda: os.kill(os.getpid(), signal.SIGTERM)).start()   # systemd restarts it
     return r
 
@@ -487,6 +506,7 @@ def main():
     srv = make_server(host, port)
     stop = threading.Event()
     threading.Thread(target=_background, args=(stop,), daemon=True).start()
+    threading.Thread(target=_update_watch, args=(stop,), daemon=True).start()
     m = auth.mode()
     if m == "setup":
         print("Open the app in a browser to choose a user name and password.", file=sys.stderr)

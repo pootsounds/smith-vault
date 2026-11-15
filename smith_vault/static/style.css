@@ -283,3 +283,11 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 .card .kup{position:relative;z-index:1;padding:5px 12px;border:1px solid var(--gold2);border-radius:20px;background:var(--panel);color:var(--gold);font:500 12.5px var(--sans);cursor:pointer}
 .card .kup:hover{background:color-mix(in srgb,var(--gold) 12%,var(--panel))}
 .stk .grid{margin-top:4px}
+
+/* update notice at the top: only shown when a newer version is waiting on GitHub */
+.updbar{display:flex;align-items:center;justify-content:space-between;gap:10px 16px;flex-wrap:wrap;margin:0 0 16px;padding:10px 14px;border:1px solid var(--gold2);border-radius:8px;background:color-mix(in srgb,var(--gold) 9%,var(--panel));font-size:14px}
+.updbar[hidden]{display:none}
+.updbar b{color:var(--gold);font-weight:600}
+.updbar small{display:block;color:var(--mute);font-size:12.5px;margin-top:2px}
+.updbar button{flex:0 0 auto;background:linear-gradient(135deg,var(--gold),var(--gold2));color:var(--ongold);border:0;border-radius:6px;padding:8px 16px;font:600 13px var(--sans);cursor:pointer}
+.updbar button:disabled{opacity:.6;cursor:default}

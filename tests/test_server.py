@@ -512,3 +512,29 @@ class NumistaApi(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UpdateNotice(Base):
+    def test_watcher_reports_a_waiting_update_through_rev(self):
+        import threading
+        from smith_vault import server, update
+        old_check, old_repo = update.check, update.is_repo
+        try:
+            update.is_repo = lambda: True
+            update.check = lambda: {"behind": 2, "ahead": 0, "current": "x", "changes": ["New stock cards", "Fix a typo"]}
+            stop = threading.Event()
+            stop.set()                                        # run one check, then stop
+            server._update_watch(stop, every=0)
+            s, r, *_ = self.e.req("GET", "/api/rev")
+            self.assertEqual(r["update"]["behind"], 2)
+            self.assertEqual(r["update"]["changes"][0], "New stock cards")
+            # a server with changes of its own is not offered an update
+            update.check = lambda: {"behind": 3, "ahead": 1, "current": "x", "changes": ["a"]}
+            server._update_watch(stop, every=0)
+            self.assertEqual(self.e.req("GET", "/api/rev")[1]["update"]["behind"], 0)
+            # a failed check (no network) leaves the notice as it was and does not crash
+            update.check = lambda: (_ for _ in ()).throw(update.UpdateError("offline"))
+            server._update_watch(stop, every=0)
+        finally:
+            update.check, update.is_repo = old_check, old_repo
+            server.UPD.update(behind=0, changes=[])

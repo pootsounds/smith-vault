@@ -138,6 +138,11 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('dividends received are shown', /Dividends received \$50\.00/.test(await p.textContent('#stk')));
     await p.click('[data-k]'); await p.click('#kdel'); await p.fill('#rtype', 'remove'); await p.click('#rgo'); await p.waitForTimeout(400);
     ok('private stock can be removed', !(await p.$('[data-k]')));
+    ok('no update notice when nothing is waiting', await p.$eval('#updbar', e => e.hidden));
+    await p.evaluate(() => drawUpdBar({ behind: 1, changes: ['New stock cards'], can: true }));
+    ok('update notice with a button when something is waiting', !(await p.$eval('#updbar', e => e.hidden)) && !!(await p.$('#updgo')) && /New stock cards/.test(await p.textContent('#updbar')));
+    await p.evaluate(() => drawUpdBar({ behind: 0 }));
+    ok('update notice goes away again', await p.$eval('#updbar', e => e.hidden));
     ok('partial sale lands in Sold', /Sold/.test(await p.textContent('#sold')) && /1 sale/.test(await p.textContent('#sold')));
     const st2 = await (await ctx.request.get(base + '/api/state')).json();
     ok('server records the sale and the remainder', st2.items.filter(i => i.sold).length === 1 && st2.items.find(i => i.ctype === 'Peace dollar' && !i.sold).qty === 2);
