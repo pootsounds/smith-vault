@@ -131,6 +131,11 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     const stK = await (await ctx.request.get(base + '/api/state')).json();
     const bank = stK.items.find(i => i.kind === 'stock');
     ok('changing the price keeps the old one in history', bank && bank.value === 45 && bank.vhist.length === 1 && bank.vhist[0].p === 40, JSON.stringify(bank));
+    await p.click('[data-ku]'); await p.fill('#uprice', '47.25'); await p.selectOption('#usrc', 'dividend'); await p.fill('#udiv', '0.5'); await p.click('#ugo'); await p.waitForTimeout(500);
+    const stU = await (await ctx.request.get(base + '/api/state')).json();
+    const bk = stU.items.find(i => i.kind === 'stock');
+    ok('update price keeps the old price and records the dividend', bk.value === 47.25 && bk.vsrc === 'dividend' && bk.vhist.length === 2 && bk.vhist[1].p === 45 && bk.divs.length === 1 && bk.divs[0].ps === 0.5 && bk.divs[0].sh === 100, JSON.stringify(bk));
+    ok('dividends received are shown', /Dividends received \$50\.00/.test(await p.textContent('#stk')));
     await p.click('[data-k]'); await p.click('#kdel'); await p.fill('#rtype', 'remove'); await p.click('#rgo'); await p.waitForTimeout(400);
     ok('private stock can be removed', !(await p.$('[data-k]')));
     ok('partial sale lands in Sold', /Sold/.test(await p.textContent('#sold')) && /1 sale/.test(await p.textContent('#sold')));

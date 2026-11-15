@@ -7,7 +7,7 @@ from urllib.parse import urlparse
 from . import media
 
 KINDS = ("bullion", "coin", "note", "stock")
-STOCK_SRC = ("sale", "book", "appraisal", "own")
+STOCK_SRC = ("sale", "dividend", "book", "appraisal", "own")
 METALS = ("gold", "silver", "platinum", "palladium")
 MAX_ID = 2 ** 53
 YMD = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -93,9 +93,16 @@ def item(r, taken, now_ms=None, img_fn=media.normalize):
         hist = []
         for h in (r.get("vhist") if isinstance(r.get("vhist"), list) else [])[-60:]:
             if isinstance(h, dict) and ymd(h.get("d")) and 0 <= num(h.get("p"), -1) < 1e9:
-                hist.append({"d": ymd(h["d"]), "p": round(num(h["p"]), 4)})
+                e = {"d": ymd(h["d"]), "p": round(num(h["p"]), 4)}
+                if h.get("src") in STOCK_SRC:
+                    e["src"] = h["src"]
+                hist.append(e)
+        divs = []
+        for v in (r.get("divs") if isinstance(r.get("divs"), list) else [])[-200:]:
+            if isinstance(v, dict) and ymd(v.get("d")) and 0 < num(v.get("ps"), -1) < 1e6 and 0 <= num(v.get("sh"), -1) < 1e9:
+                divs.append({"d": ymd(v["d"]), "ps": round(num(v["ps"]), 4), "sh": num(v["sh"])})
         it.update(shares=min(1e9, max(0.0, num(r.get("shares")))), value=min(1e9, max(0.0, num(r.get("value")))),
-                  vdate=ymd(r.get("vdate")), vsrc=r.get("vsrc") if r.get("vsrc") in STOCK_SRC else "own", vhist=hist)
+                  vdate=ymd(r.get("vdate")), vsrc=r.get("vsrc") if r.get("vsrc") in STOCK_SRC else "own", vhist=hist, divs=divs)
     else:
         it.update(series=txt(r.get("series")), grade=txt(r.get("grade"), 40), value=max(0.0, num(r.get("value"))))
         if k == "coin":

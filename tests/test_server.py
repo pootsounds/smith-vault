@@ -465,6 +465,13 @@ class NumistaApi(Base):
         it = next(x for x in state["items"] if x["id"] == st["id"])
         self.assertEqual((it["kind"], it["shares"], it["value"], it["vdate"], it["vsrc"]), ("stock", 120, 42.5, "2026-06-30", "book"))
         self.assertEqual(it["vhist"], [{"d": "2025-06-30", "p": 40}])
+        st2 = dict(st, vhist=[{"d": "2025-06-30", "p": 40, "src": "dividend"}, {"d": "2025-09-30", "p": 41, "src": "gossip"}],
+                   divs=[{"d": "2026-03-31", "ps": 0.35, "sh": 120}, {"d": "2026-03-31", "ps": -1, "sh": 120}, {"d": "x", "ps": 1, "sh": 1}])
+        self.e.req("POST", "/api/sync", {"upsert": [st2]})
+        s, state, *_ = self.e.req("GET", "/api/state")
+        it = next(x for x in state["items"] if x["id"] == st["id"])
+        self.assertEqual(it["vhist"], [{"d": "2025-06-30", "p": 40, "src": "dividend"}, {"d": "2025-09-30", "p": 41}])
+        self.assertEqual(it["divs"], [{"d": "2026-03-31", "ps": 0.35, "sh": 120}])
         bad = sanitize.item(dict(st, vsrc="rumor", shares=-5, value="x"), set())
         self.assertEqual((bad["vsrc"], bad["shares"], bad["value"]), ("own", 0, 0))
 

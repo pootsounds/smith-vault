@@ -87,7 +87,7 @@
   </div>
   <div class="two">
     <label>Price as of <input id="kvdate" type="date"></label>
-    <label>Price is based on <select id="kvsrc"><option value="sale">Last known sale</option><option value="book">Book value per share</option><option value="appraisal">Formal appraisal</option><option value="own">My own estimate</option></select></label>
+    <label>Price is based on <select id="kvsrc"><option value="sale">Last known sale</option><option value="dividend">Quarterly dividend statement</option><option value="book">Book value per share</option><option value="appraisal">Formal appraisal</option><option value="own">My own estimate</option></select></label>
   </div>
   <div class="two">
     <label>Total paid (USD) <input id="kcost" type="number" step="0.01" min="0" value="0" autocomplete="off"></label>
@@ -97,6 +97,19 @@
   <div id="khist"></div>
   <p class="note errmsg" id="kmsg" role="status" style="margin:8px 0 0"></p>
   <div class="actions"><button id="kdel" type="button" class="danger" hidden>Remove</button><button id="kcancel" type="button">Cancel</button><button id="kgo" type="button" class="go">Save</button></div>
+</dialog>
+
+<dialog id="udlg">
+  <h2>Update price</h2>
+  <p class="ld" id="uwhat" style="font-size:14px;color:var(--text);margin:0 0 4px"></p>
+  <div class="two">
+    <label>New price per share (USD) <input id="uprice" type="number" step="0.01" min="0" autocomplete="off"></label>
+    <label>Price as of <input id="udate" type="date"></label>
+  </div>
+  <label>Where the price came from <select id="usrc"><option value="sale">A new sale of shares</option><option value="dividend">Quarterly dividend statement</option><option value="book">Book value per share</option><option value="appraisal">Formal appraisal</option><option value="own">My own estimate</option></select></label>
+  <label id="udivLab">Dividend paid per share (optional) <input id="udiv" type="number" step="0.0001" min="0" placeholder="Example: 0.35" autocomplete="off"></label>
+  <p class="note" id="uhint" role="status" style="margin:8px 0 0"></p>
+  <div class="actions"><button id="ucancel" type="button">Cancel</button><button id="ugo" type="button" class="go">Update</button></div>
 </dialog>
 
 <dialog id="ddlg" class="wide">

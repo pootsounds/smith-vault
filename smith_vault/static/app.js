@@ -772,7 +772,7 @@ if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch
 boot();
 
 /* ---- private stock: shares x a price the owner enters. Kept out of the vault total; shown with its own total and an overall total. ---- */
-const KSRC={sale:'last known sale',book:'book value per share',appraisal:'formal appraisal',own:'my own estimate'};
+const KSRC={sale:'last known sale',dividend:'quarterly dividend statement',book:'book value per share',appraisal:'formal appraisal',own:'my own estimate'};
 const shr=n=>(+n||0).toLocaleString('en-US',{maximumFractionDigits:4});
 const kOld=i=>!i.vdate||(Date.now()-new Date(i.vdate+'T12:00:00').getTime())>365*864e5;
 let kid=0;
@@ -784,7 +784,8 @@ function renderStock(){
   const sign=d=>(d>=0?'+':'−')+usd(Math.abs(d));
   $('stk').innerHTML=`<div class="sech"><h2>Private stock<small>${all.length?all.length+(all.length===1?' holding':' holdings'):'none yet'}</small></h2>${all.length?`<b id="stktot">${usd(st)}</b>`:''}</div>`
    +(all.length?`<p class="none">Paid ${usd(sc)} · Gain or loss <span class="${g>=0?'up':'down'}">${sign(g)}</span></p>`+S.map(i=>{const d=val(i)-(+i.cost||0);
-      return `<button type="button" class="srow" data-k="${i.id}"><b>${esc(i.name)}</b><span class="v">${usd(val(i))}</span><small>${shr(i.shares)} shares at ${usd2(+i.value||0)}</small><small class="r ${d>=0?'up':'down'}">${sign(d)}</small><small style="grid-column:1/-1">${i.vdate?'Price as of '+fmtDate(i.vdate+'T12:00:00'):'No price date'} · ${KSRC[i.vsrc]||KSRC.own}${kOld(i)?' · <span class="old">over a year old, worth checking</span>':''}</small></button>`}).join('')
+      const dv=divTot(i);
+      return `<div class="sitem"><button type="button" class="srow" data-k="${i.id}"><b>${esc(i.name)}</b><span class="v">${usd(val(i))}</span><small>${shr(i.shares)} shares at ${usd2(+i.value||0)}</small><small class="r ${d>=0?'up':'down'}">${sign(d)}</small><small style="grid-column:1/-1">${i.vdate?'Price as of '+fmtDate(i.vdate+'T12:00:00'):'No price date'} · ${KSRC[i.vsrc]||KSRC.own}${kOld(i)?' · <span class="old">over a year old, worth checking</span>':''}</small></button><div class="sbar"><span>${dv?'Dividends received '+usd2(dv):''}</span><button type="button" data-ku="${i.id}">Update price</button></div></div>`}).join('')
      :`<p class="none">Shares that are not traded publicly, such as stock in a local bank. Use Add stock above. They count toward your vault total under Private stock.</p>`);
 }
 function openStock(id){
@@ -793,7 +794,8 @@ function openStock(id){
   $('kname').value=i?i.name:'';$('kshares').value=i?i.shares:'';$('kprice').value=i?i.value:'';$('kvdate').value=i?(i.vdate||''):today();
   $('kvsrc').value=i&&KSRC[i.vsrc]?i.vsrc:'sale';$('kcost').value=i?(i.cost||0):0;$('kdate').value=i?(i.date||''):'';$('knotes').value=i?(i.notes||''):'';
   const h=i&&i.vhist&&i.vhist.length?[...i.vhist].reverse():[];
-  $('khist').innerHTML=h.length?'Earlier prices<table>'+h.map(x=>`<tr><td>${fmtDate(x.d+'T12:00:00')}</td><td>${usd2(x.p)}</td></tr>`).join('')+'</table>':'';
+  const dl=i&&i.divs&&i.divs.length?[...i.divs].reverse():[];
+  $('khist').innerHTML=(h.length?'Earlier prices<table>'+h.map(x=>`<tr><td>${fmtDate(x.d+'T12:00:00')}${x.src?' · '+KSRC[x.src]:''}</td><td>${usd2(x.p)}</td></tr>`).join('')+'</table>':'')+(dl.length?'<div style="margin-top:10px">Dividends<table>'+dl.map(x=>`<tr><td>${fmtDate(x.d+'T12:00:00')} · ${usd2(x.ps)} per share on ${shr(x.sh)}</td><td>${usd2(x.ps*x.sh)}</td></tr>`).join('')+'</table></div>':'');
   $('kdlg').showModal();$(i?'kprice':'kname').focus();
 }
 function saveStock(){
@@ -803,7 +805,7 @@ function saveStock(){
   if(!(price>=0)||$('kprice').value===''){$('kmsg').textContent='Enter a price per share.';return}
   const f={name,shares,value:price,vdate:$('kvdate').value||today(),vsrc:$('kvsrc').value,cost:Math.max(0,+$('kcost').value||0),date:$('kdate').value||'',notes:$('knotes').value.trim()};
   const ex=kid?items.find(x=>x.id==kid):null;
-  if(ex){if(+ex.value!==price&&ex.value!=null){ex.vhist=(ex.vhist||[]).concat({d:ex.vdate||today(),p:+ex.value}).slice(-60)}Object.assign(ex,f)}
+  if(ex){if(+ex.value!==price&&ex.value!=null){ex.vhist=(ex.vhist||[]).concat({d:ex.vdate||today(),p:+ex.value,src:ex.vsrc||'own'}).slice(-60)}Object.assign(ex,f)}
   else{let id=Date.now();while(items.some(x=>x.id===id))id++;items.push(Object.assign({id,added:Date.now(),kind:'stock',qty:1,dealer:'',cert:'',loc:'',vhist:[]},f))}
   save();render();$('kdlg').close();
 }
@@ -814,3 +816,34 @@ document.addEventListener('click',e=>{const t=e.target;
   if(t.id==='kgo')saveStock();
   if(t.id==='kdel'&&kid){$('kdlg').close();askRemove(kid)}
 });
+
+/* quick price update after a new sale or a dividend statement; the previous price goes into the history */
+const divTot=i=>(i.divs||[]).reduce((a,x)=>a+x.ps*x.sh,0);
+let uid=0;
+function openUpdate(id){
+  const i=items.find(x=>x.id==id&&x.kind==='stock');if(!i)return;uid=i.id;
+  $('uwhat').textContent=i.name+': now '+usd2(+i.value||0)+' per share'+(i.vdate?', as of '+fmtDate(i.vdate+'T12:00:00'):'')+'.';
+  $('uprice').value='';$('udate').value=today();$('usrc').value='sale';$('udiv').value='';$('uhint').textContent='';updHint();
+  $('udlg').showModal();$('uprice').focus();
+}
+function updHint(){
+  const i=items.find(x=>x.id==uid);if(!i)return;$('udivLab').hidden=$('usrc').value!=='dividend';
+  const p=+$('uprice').value,dv=+$('udiv').value;
+  $('uhint').textContent=($('uprice').value!==''&&p>=0?'Your '+shr(i.shares)+' shares would be worth '+usd2(p*(+i.shares||0))+' ('+((p-(+i.value||0))>=0?'up ':'down ')+usd2(Math.abs((p-(+i.value||0))*(+i.shares||0)))+').':'')+(dv>0&&$('usrc').value==='dividend'?' Dividend: '+usd2(dv*(+i.shares||0))+'.':'');
+}
+function saveUpdate(){
+  const i=items.find(x=>x.id==uid);if(!i)return;
+  const p=+$('uprice').value,d=$('udate').value||today(),src=$('usrc').value,dv=+$('udiv').value;
+  if($('uprice').value===''||!(p>=0)){$('uhint').textContent='Enter the new price per share.';return}
+  if(i.value!=null)i.vhist=(i.vhist||[]).concat({d:i.vdate||today(),p:+i.value,src:i.vsrc||'own'}).slice(-60);
+  i.value=p;i.vdate=d;i.vsrc=src;
+  if(src==='dividend'&&dv>0)i.divs=(i.divs||[]).concat({d,ps:dv,sh:+i.shares||0}).slice(-200);
+  save();render();$('udlg').close();
+}
+document.addEventListener('click',e=>{const t=e.target;
+  const u=t.closest&&t.closest('[data-ku]');if(u)openUpdate(u.dataset.ku);
+  if(t.id==='ucancel')$('udlg').close();
+  if(t.id==='ugo')saveUpdate();
+});
+document.addEventListener('input',e=>{if(['uprice','udiv'].includes(e.target.id))updHint()});
+document.addEventListener('change',e=>{if(e.target.id==='usrc')updHint()});
