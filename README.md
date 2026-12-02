@@ -19,26 +19,25 @@ standard library.
 ## Install on a Proxmox LXC container
 
 1. Create a Debian 12 container (1 CPU, 512 MB memory, 4 GB disk is plenty) and open its console as root.
-2. Make a read-only key so the container can download the private repository, and show it:
+2. Download and run the installer. The repository is public, so no key or login is needed:
 
    ```
-   apt-get update && apt-get install -y git openssh-client
-   ssh-keygen -t ed25519 -N "" -f /root/.ssh/id_ed25519 && cat /root/.ssh/id_ed25519.pub
+   apt-get update && apt-get install -y git
+   git clone https://github.com/pootsounds/smith-vault.git /root/sv-setup
+   bash /root/sv-setup/deploy/install.sh
    ```
 
-3. On GitHub open the repository > Settings > Deploy keys > Add deploy key, paste that line, and
-   leave "Allow write access" off.
-4. Download and run the installer:
-
-   ```
-   GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new" git clone git@github.com:pootsounds/smith-vault.git /root/sv-setup
-   bash /root/sv-setup/deploy/install.sh git@github.com:pootsounds/smith-vault.git
-   ```
-
-5. It starts the service. Open `http://<container address>:8000` right away. The first screen
+3. It starts the service. Open `http://<container address>:8000` right away. The first screen
    lets you choose your own user name and password, or skip the password if the server is only on
    a private network. Do this promptly: until you do, anyone who reaches the address could set it first.
    You can delete `/root/sv-setup` afterwards.
+
+Installing from a private fork instead? Give the installer its SSH address
+(`bash /root/sv-setup/deploy/install.sh git@github.com:you/your-fork.git`). It makes a key and
+shows it, so you can add it on GitHub under Settings > Deploy keys (leave "Allow write access" off).
+
+Already installed with the old key-based steps? Nothing to do: updates keep working. To switch
+to HTTPS later, run `runuser -u smithvault -- git -C /opt/smith-vault remote set-url origin https://github.com/pootsounds/smith-vault.git`.
 
 Change the user name or password, turn the password off, or sign out later from the menu
 (top right) > Data and security > Sign-in. Passwords are stored only as salted hashes.

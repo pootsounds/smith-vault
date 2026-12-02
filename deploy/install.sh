@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # Installs Smith Vault & Co. Ledger on a Debian 12 (or Ubuntu) machine or LXC container.
-# Run as root:   bash install.sh git@github.com:pootsounds/smith-vault.git
-# For a private repository over SSH it reuses /root/.ssh/id_ed25519 (the deploy key used to
-# download this script) or, if there is none, makes a new one and waits while you add it on GitHub.
+# Run as root:   bash install.sh
+# It downloads the public repository over HTTPS, so no key or login is needed.
+# To install from a private fork over SSH instead, give its address:
+#   bash install.sh git@github.com:you/your-fork.git
+# That reuses /root/.ssh/id_ed25519 (the deploy key used to download this script) or, if there
+# is none, makes a new one and waits while you add it on GitHub.
 set -euo pipefail
-REPO="${1:-}"
+REPO="${1:-https://github.com/pootsounds/smith-vault.git}"
 [[ $EUID -eq 0 ]] || { echo "Run this as root."; exit 1; }
-[[ -n "$REPO" ]] || { echo "Usage: bash install.sh <git address of the repository>"; exit 1; }
 APP=/opt/smith-vault HOME_DIR=/var/lib/smith-vault ENVFILE=/etc/smith-vault.env
 
 apt-get update -qq
