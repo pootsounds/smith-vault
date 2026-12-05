@@ -199,6 +199,28 @@ def type_images(d, img_fn=media.normalize):
     return out
 
 
+ART_STYLES = ("mark", "corner", "medal", "fade", "off")
+LOGO_TONES = ("tone", "gray", "orig")
+
+
+def look(d):
+    """Appearance choices shared by every device: colors (p), font set (s), number font (n),
+    card image style (art) and company logo tone (l). Indexes are checked again in the browser
+    against its own lists. Raises ValueError on anything else."""
+    if not isinstance(d, dict):
+        raise ValueError("Bad appearance choice.")
+    out = {}
+    for k in ("p", "s", "n"):
+        v = d.get(k)
+        if isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 50:
+            raise ValueError("Bad appearance choice.")
+        out[k] = v
+    if d.get("art") not in ART_STYLES or d.get("l") not in LOGO_TONES:
+        raise ValueError("Bad appearance choice.")
+    out["art"], out["l"] = d["art"], d["l"]
+    return out
+
+
 def backup(d):
     """A whole backup file. Raises ValueError with a message the person can read."""
     if not isinstance(d, dict) or not isinstance(d.get("items"), list):

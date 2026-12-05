@@ -59,6 +59,7 @@ function save(){
 function setSpot(s){spotInfo=s;spot=Object.assign({},s.prices);spotTs=s.as_of}
 function applyState(s){
   applyBrand(s.settings.owner_name);rev=s.rev;ver=s.version;items=s.items;gp=s.gp||{};typeImg=s.typeImg||{};setSpot(s.spot);settings=s.settings;canUpdate=!!s.update.enabled;authInfo=s.auth||{mode:'none',username:''};
+  if(s.settings.look&&!lookBusy){const was=JSON.stringify(lookOf());setLook(s.settings.look);if(JSON.stringify(lookOf())!==was)applyFont()}
   snap=snapOf();gpSnap=JSON.stringify(gp);tiSnap=JSON.stringify(typeImg);
   items.forEach(i=>{if(i.kind==='coin'&&!i.year){const r=ymOf(i.series);if(r){i.year=r[0];i.mint=r[1]}}});
   if(dirty())save();
@@ -329,11 +330,11 @@ document.addEventListener('click',e=>{
   if(t.dataset.idel)askRemove(t.dataset.idel);
   if(t.dataset.t){tab=t.dataset.t;render()}
   if(t.id==='addBtn'){newForm();$('dlg').showModal()}
-  const fb=t.closest('[data-f]');if(fb){fi=+fb.dataset.f;applyFont()}
-  const pb=t.closest('[data-p]');if(pb){pi=+pb.dataset.p;applyFont()}
-  const sb=t.closest('[data-s]');if(sb){si=+sb.dataset.s;fi=FS[si][3];applyFont()}
-  const rb=t.closest('[data-r]');if(rb){const r=PROF[+rb.dataset.r];pi=r[1];si=r[2];fi=FS[si][3];applyFont()}
-  const ab=t.closest('[data-a]');if(ab){ai=+ab.dataset.a;applyFont()}
+  const fb=t.closest('[data-f]');if(fb){fi=+fb.dataset.f;applyFont();saveLook()}
+  const pb=t.closest('[data-p]');if(pb){pi=+pb.dataset.p;applyFont();saveLook()}
+  const sb=t.closest('[data-s]');if(sb){si=+sb.dataset.s;fi=FS[si][3];applyFont();saveLook()}
+  const rb=t.closest('[data-r]');if(rb){const r=PROF[+rb.dataset.r];pi=r[1];si=r[2];fi=FS[si][3];applyFont();saveLook()}
+  const ab=t.closest('[data-a]');if(ab){ai=+ab.dataset.a;applyFont();saveLook()}
   if(t.dataset.edit)editEntry(t.dataset.edit);
   if(t.dataset.sell)askSell(t.dataset.sell);
   if(t.dataset.unsell)unsell(t.dataset.unsell);
@@ -741,8 +742,20 @@ function L(o){return Object.assign({gold:'#926c1c',gold2:'#6b4f12',silver:'#6c72
 const CG="'Cormorant Garamond',Georgia,serif",MA="'Manrope',system-ui,sans-serif",LC="'Libre Caslon Text',Georgia,serif";
 const FS=[['Heritage',CG,MA,0],['Heritage, lining numbers',CG,MA,1],['Playfair',"'Playfair Display',Georgia,serif",MA,2],['Bodoni',"'Bodoni Moda',Georgia,serif",MA,3],['Inscription',"Cinzel,Georgia,serif",MA,4],['Caslon',LC,LC,5],['Modern',MA,MA,6]];
 const PROF=[['Heritage vault',0,0],['Midnight banker',1,2],['Emerald estate',2,3],['Roman treasury',3,4],['Counting house',4,5],['Daylight ledger',5,1],['Pearl exchange',6,2],['Garden ledger',7,5],['Blush atelier',8,3],['Sandstone archive',9,4],['Sky bank',10,6]];
-let fi=0,pi=0,si=0,ai=0,lo='tone';try{const L=JSON.parse(localStorage.getItem('vault-look')||'null');if(L){pi=L.p|0;si=L.s|0;fi=L.n|0;ai=L.a|0;if(['tone','gray','orig'].includes(L.l))lo=L.l}}catch(e){}
-const ART=[['Quarter medallion','corner','A quarter of the coin in the lower corner'],['Soft watermark','mark','Large, faint, and monochrome'],['Gilded medal','medal','A small round medal with a metal ring'],['Edge fade','fade','The image fades in from the right edge'],['No images','off','Clean cards, text only']];
+const ART=[['Soft watermark','mark','Large, faint, and monochrome'],['Quarter medallion','corner','A quarter of the coin in the lower corner'],['Gilded medal','medal','A small round medal with a metal ring'],['Edge fade','fade','The image fades in from the right edge'],['No images','off','Clean cards, text only']];
+/* Appearance choices are saved on the server (settings.look) so they match on every device and survive the
+   phone clearing its storage. The copy in localStorage only paints the right look before the vault has loaded.
+   The card style is kept by name (art), not position; older copies stored a position (a) in the old list order. */
+let fi=0,pi=0,si=0,ai=0,lo='tone',lookT=null,lookBusy=0;
+function setLook(L){if(!L||typeof L!=='object')return;const ix=(v,n)=>Number.isInteger(v)&&v>=0&&v<n?v:0;
+  pi=ix(L.p,PAL.length);si=ix(L.s,FS.length);fi=ix(L.n,FONTS.length);
+  let k=ART.findIndex(x=>x[1]===L.art);if(k<0&&Number.isInteger(L.a))k=ART.findIndex(x=>x[1]===['corner','mark','medal','fade','off'][L.a]);ai=k<0?0:k;
+  lo=['tone','gray','orig'].includes(L.l)?L.l:'tone'}
+const lookOf=()=>({p:pi,s:si,n:fi,art:ART[ai][1],l:lo});
+try{setLook(JSON.parse(localStorage.getItem('vault-look')||'null'))}catch(e){}
+/* a choice was made here: save it for every device (short pause so clicking through the options sends one request) */
+function saveLook(){clearTimeout(lookT);lookBusy++;lookT=setTimeout(()=>{const L=lookOf();
+  api('PUT','/api/settings',{look:L}).then(r=>{settings=r}).catch(()=>{}).finally(()=>{lookBusy--})},400)}
 const MC={gold:['#f3d77a','#926c1c'],silver:['#f7f9fc','#8a919c'],platinum:['#a9d0f5','#3b6fa3'],palladium:['#d3c0f5','#6f4fb0'],paper:['#f2a782','#8f4426'],stock:['#9fe0d0','#2f7d6d'],crypto:['#f5c58a','#a8601a']};
 const POL=[['all','Numista, then mine','Numista pictures fill in wherever you have not added your own'],['licensed_only','Openly licensed only','Only Numista pictures whose license is stated'],['off','Only my pictures','Never download or show Numista pictures']];
 const gph=g=>typeImg[groupKey(g[0])]||(g.find(x=>x.img)||{}).img||g.map(nimgUrl).find(Boolean)||ph(g[0]);
@@ -772,7 +785,7 @@ const upload=b=>api('POST','/api/media',b).then(r=>r.url);
 function applyFont(){const f=FONTS[fi]||FONTS[0],P=PAL[pi]||PAL[0],F=FS[si]||FS[0],s=document.documentElement.style;
   KEYS.forEach(k=>s.removeProperty('--'+k));Object.entries(P[1]).forEach(([k,v])=>s.setProperty('--'+k,v));document.documentElement.dataset.theme=P[2];s.setProperty('--ongold',P[2]==='light'?'#fff':'#1a1408');s.setProperty('--stock',P[2]==='light'?'#2f7d6d':'#4fae9b');s.setProperty('--crypto',P[2]==='light'?'#a8601a':'#e8a35a');s.colorScheme=P[2];
   s.setProperty('--serif',F[1]);s.setProperty('--sans',F[2]);s.setProperty('--num',f[1]);s.setProperty('--numv',f[2]);
-  try{localStorage.setItem('vault-look',JSON.stringify({p:pi,s:si,n:fi,a:ai,l:lo}))}catch(e){}
+  try{localStorage.setItem('vault-look',JSON.stringify(lookOf()))}catch(e){}
   document.documentElement.dataset.art=ART[ai][1];
   try{if(items.length){renderStock();renderCrypto()}}catch(e){}
   $('psrc').innerHTML=POL.map(x=>`<button type="button" data-pol="${x[0]}" aria-pressed="${x[0]===settings.images_policy}" style="background:var(--panel);color:var(--text)"><b>${x[1]}</b><small>${x[2]}</small></button>`).join('');
@@ -937,7 +950,7 @@ function toneLogo(im,mode,light){
     p[o]=p[o+1]=p[o+2]=Math.round(255*v);p[o+3]=Math.round(255*A[n])}
   x.putImageData(D,0,0);return c.toDataURL('image/png');
 }
-document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lo]');if(!b)return;lo=b.dataset.lo;applyFont();renderStock()});
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-lo]');if(!b)return;lo=b.dataset.lo;applyFont();renderStock();saveLook()});
 
 
 /* ---- crypto on a hardware wallet (such as a Ledger). Only public addresses or the account's xpub are entered; the server looks up

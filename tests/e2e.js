@@ -252,7 +252,21 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.click('#menuBtn');
     ok('menu lists appearance, data and sign out', (await p.locator('#menu button:visible').allTextContents()).join('|') === 'Appearance|Data and security|Sign out');
     await p.keyboard.press('Escape'); ok('Escape closes the menu', await p.isHidden('#menu'));
-    await p.click('#menuBtn'); await p.click('#lookBtn'); ok('appearance opens from the menu', await p.isVisible('#ldlg')); await p.click('#lclose');
+    await p.click('#menuBtn'); await p.click('#lookBtn'); ok('appearance opens from the menu', await p.isVisible('#ldlg'));
+
+    // appearance choices: Soft watermark is first and the default; choices are saved on the server and outlive cleared storage
+    ok('soft watermark is the first card style', /^Soft watermark/.test(await p.textContent('#arts button:first-child')));
+    ok('soft watermark is the default', (await p.evaluate(() => document.documentElement.dataset.art)) === 'mark');
+    ok('older saved positions keep their style', await p.evaluate(() => { setLook({ p: 0, s: 0, n: 0, a: 0, l: 'tone' }); const r = ART[ai][1] === 'corner'; setLook({ p: 0, s: 0, n: 0, a: 1, l: 'tone' }); return r && ART[ai][1] === 'mark' }));
+    await p.click('#arts [data-a="3"]'); await p.click('#pals [data-p="2"]');
+    await p.waitForFunction(() => settings.look && settings.look.art === 'fade' && settings.look.p === 2);
+    ok('appearance is saved on the server', (await (await ctx.request.get(base + '/api/state')).json()).settings.look.art === 'fade');
+    ok('a bad appearance choice is refused', (await ctx.request.put(base + '/api/settings', { headers: { 'X-SV': '1', Origin: base }, data: { look: { p: 0, s: 0, n: 0, art: 'nope', l: 'tone' } } })).status() === 400);
+    await p.click('#lclose');
+    await p.evaluate(() => localStorage.removeItem('vault-look')); await p.reload(); await p.waitForSelector('#boot', { state: 'hidden' });
+    ok('appearance comes back from the server after storage is cleared', (await p.evaluate(() => [document.documentElement.dataset.art, pi].join())) === 'fade,2');
+    await p.click('#menuBtn'); await p.click('#lookBtn'); await p.click('#arts [data-a="0"]'); await p.click('#pals [data-p="0"]');
+    await p.waitForFunction(() => settings.look && settings.look.art === 'mark' && settings.look.p === 0); await p.click('#lclose');
     await p.click('#menuBtn'); await p.click('#outBtn'); await p.waitForURL(/signin/);
     await p.fill('#user', 'brandon'); await p.fill('#pass', 'a brand new password'); await p.click('#go'); await p.waitForURL(u => !/signin/.test(u.toString())); await p.waitForSelector('#boot', { state: 'hidden' });
     ok('signing back in with the new password works', (await p.locator('.card').count()) === 4);

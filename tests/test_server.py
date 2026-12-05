@@ -505,6 +505,20 @@ class NumistaApi(Base):
         with self.assertRaises(numista.NumistaError):
             numista.download("http://en.numista.com/x.jpg", 5)
 
+    def test_appearance_is_shared(self):
+        self.assertIsNone(self.e.req("GET", "/api/state")[1]["settings"]["look"])
+        r0 = self.e.req("GET", "/api/rev")[1]["rev"]
+        look = {"p": 3, "s": 1, "n": 2, "art": "mark", "l": "gray"}
+        s, j, *_ = self.e.req("PUT", "/api/settings", {"look": dict(look, extra="x")})
+        self.assertEqual((s, j["look"]), (200, look))
+        self.assertGreater(self.e.req("GET", "/api/rev")[1]["rev"], r0)     # other devices pick it up
+        self.assertEqual(self.e.req("GET", "/api/state")[1]["settings"]["look"], look)
+        for bad in ({"p": -1, "s": 0, "n": 0, "art": "mark", "l": "tone"}, {"p": True, "s": 0, "n": 0, "art": "mark", "l": "tone"},
+                    {"p": 0, "s": 0, "n": 0, "art": "<x>", "l": "tone"}, {"p": 0, "s": 0, "n": 0, "art": "mark", "l": "pink"},
+                    {"p": "1", "s": 0, "n": 0, "art": "mark", "l": "tone"}, "mark", None):
+            self.assertEqual(self.e.req("PUT", "/api/settings", {"look": bad})[0], 400, bad)
+        self.assertEqual(self.e.req("GET", "/api/state")[1]["settings"]["look"], look)
+
     def test_bad_settings(self):
         self.assertEqual(self.e.req("PUT", "/api/settings", {"images_policy": "bogus"})[0], 400)
         self.assertEqual(self.e.req("PUT", "/api/settings", {"numista_key": "a b"})[0], 400)

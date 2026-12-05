@@ -112,7 +112,8 @@ def owner_name():
 
 
 def settings_info():
-    return {"images_policy": numista.images_policy(), "numista": numista.status(), "owner_name": owner_name()}
+    return {"images_policy": numista.images_policy(), "numista": numista.status(), "owner_name": owner_name(),
+            "look": db.get_json("look", None)}
 
 
 def api_state(h, q, body):
@@ -251,6 +252,11 @@ def api_settings_put(h, q, body):
                 c.execute("insert or replace into settings values ('owner_name',?)", (name,))
             else:
                 c.execute("delete from settings where k='owner_name'")
+            db.bump(c)
+    if "look" in d:
+        lk = json.dumps(sanitize.look(d["look"]), separators=(",", ":"))
+        with db.conn() as c:
+            c.execute("insert or replace into settings values ('look',?)", (lk,))
             db.bump(c)
     if "numista_key" in d:
         numista.set_key(d["numista_key"])
