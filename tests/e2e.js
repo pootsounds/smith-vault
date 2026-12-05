@@ -257,6 +257,12 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.fill('#user', 'brandon'); await p.fill('#pass', 'a brand new password'); await p.click('#go'); await p.waitForURL(u => !/signin/.test(u.toString())); await p.waitForSelector('#boot', { state: 'hidden' });
     ok('signing back in with the new password works', (await p.locator('.card').count()) === 4);
 
+    // the top-bar refresh button reloads the page (Home Screen apps on iPhone have no pull-to-refresh)
+    await p.evaluate(() => { window.__beforeRefresh = 1 });
+    await Promise.all([p.waitForEvent('load'), p.click('#refreshBtn')]);
+    await p.waitForSelector('#boot', { state: 'hidden' });
+    ok('refresh button reloads the app with the data intact', (await p.evaluate(() => window.__beforeRefresh)) === undefined && (await p.locator('.card').count()) === 4);
+
     // numista link in the add form
     await p.click('#addBtn'); await p.click('#nlook summary');
     ok('numista search is disabled without a key', await p.isDisabled('#nsearch'));

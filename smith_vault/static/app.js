@@ -367,6 +367,7 @@ document.addEventListener('click',e=>{
   if(t.id==='nunlink'){formNid=0;formNtitle='';drawNumistaForm()}
   const np=t.closest('[data-npick]');if(np)pickNumista(+np.dataset.npick,np.dataset.ntitle||'');
   if(t.id==='reloadBtn')reloadApp();
+  if(t.closest('#refreshBtn'))refreshApp();
   if(t.id==='bootretry')boot();
   if(t.id==='lookBtn'){closeMenu();$('ldlg').showModal()}
   if(t.id==='lclose')$('ldlg').close();
@@ -706,6 +707,10 @@ async function saveName(){
   try{settings=await api('PUT','/api/settings',{owner_name:$('ownName').value});applyBrand(settings.owner_name);$('ownName').value=settings.owner_name;m.className='ld okmsg';m.textContent='Saved. Your other devices will pick it up.'}
   catch(e){m.className='ld errmsg';m.textContent=e.message}
 }
+/* the top-bar refresh button: a Home Screen app on iPhone has no pull-to-refresh, so this does the same job.
+   It waits for unsaved changes to reach the server first, then reloads (fresh data, newest app files, update check). */
+function refreshApp(){const b=$('refreshBtn');if(b.disabled)return;b.disabled=true;b.classList.add('spin');
+  let done=false;const go=()=>{if(!done){done=true;reloadApp()}};pending.then(go,go);setTimeout(go,8000)}
 function reloadApp(){const go=()=>location.reload();if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>r?r.update():0).then(go,go);else go()}
 function drawData(){
   $('ownName').value=settings.owner_name||'';$('ownmsg').textContent='';

@@ -173,6 +173,9 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 .bt{display:flex;gap:8px;align-items:center;margin-left:auto}
 .bar .ico{padding:7px 11px;display:inline-flex}
 .ico svg{width:18px;height:18px}
+#refreshBtn.spin svg{animation:svspin .8s linear infinite}
+@keyframes svspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#refreshBtn.spin svg{animation:none}#refreshBtn.spin{opacity:.6}}
 .dact{flex-wrap:wrap;gap:12px}
 .dact .nb{color:var(--text)}
 .stbtns{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
