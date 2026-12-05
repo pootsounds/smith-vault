@@ -1,7 +1,7 @@
-:root{--ongold:#1a1408;--stock:#4fae9b;--bg:#141318;--panel:#1c1b21;--line:#33313a;--text:#ece8df;--mute:#9a96a0;--gold:#e0b341;--gold2:#8f6f26;--silver:#dfe3ea;--plat:#5f9ad6;--pall:#a583e0;--paper:#d2744a;--up:#8fc9a0;--down:#e0777d;
+:root{--ongold:#1a1408;--stock:#4fae9b;--crypto:#e8a35a;--bg:#141318;--panel:#1c1b21;--line:#33313a;--text:#ece8df;--mute:#9a96a0;--gold:#e0b341;--gold2:#8f6f26;--silver:#dfe3ea;--plat:#5f9ad6;--pall:#a583e0;--paper:#d2744a;--up:#8fc9a0;--down:#e0777d;
 --serif:'Cormorant Garamond',Georgia,serif;--sans:'Manrope',system-ui,sans-serif;--num:var(--serif);--numv:normal;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
-@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--ongold:#fff;--stock:#2f7d6d;--bg:#f4f0e6;--panel:#fffdf7;--line:#ddd3bc;--text:#2a2619;--mute:#76705f;--gold:#926c1c;--gold2:#6b4f12;--silver:#6c727c;--plat:#2f6fb0;--pall:#7a4fc0;--paper:#b4532a;--up:#3f7d55;--down:#b0303f;color-scheme:light}}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--ongold:#fff;--stock:#2f7d6d;--crypto:#a8601a;--bg:#f4f0e6;--panel:#fffdf7;--line:#ddd3bc;--text:#2a2619;--mute:#76705f;--gold:#926c1c;--gold2:#6b4f12;--silver:#6c727c;--plat:#2f6fb0;--pall:#7a4fc0;--paper:#b4532a;--up:#3f7d55;--down:#b0303f;color-scheme:light}}
 :root[data-theme="dark"]{color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
@@ -73,7 +73,7 @@ dialog{background:var(--panel);color:var(--text);border:1px solid var(--gold2);b
 dialog::backdrop{background:rgba(0,0,0,.6)}
 dialog h2{font:600 28px var(--serif);margin:0 0 14px}
 dialog label{display:block;font-size:13px;color:var(--mute);margin-top:10px}
-dialog input,dialog select{width:100%;margin-top:4px;padding:9px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);font:15px var(--sans)}
+dialog input,dialog select,dialog textarea{width:100%;margin-top:4px;padding:9px 10px;background:var(--bg);border:1px solid var(--line);border-radius:6px;color:var(--text);font:15px var(--sans)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:20px}
 .actions button{padding:9px 18px;border-radius:6px;border:1px solid var(--line);background:none;color:var(--text);cursor:pointer;font:500 14px var(--sans)}
@@ -260,17 +260,20 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 .stk .srow .r{text-align:right}
 .stk .old{color:var(--gold)}
 .stk .none{color:var(--mute);font-size:13.5px;margin:0}
-#khist{margin-top:12px;font-size:13px;color:var(--mute)}
-#khist table{width:100%;border-collapse:collapse;margin-top:4px}
-#khist td{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
-#khist td:last-child{text-align:right;color:var(--text)}
+#khist,#cper{margin-top:12px;font-size:13px;color:var(--mute)}
+#khist table,#cper table{width:100%;border-collapse:collapse;margin-top:4px}
+#khist td,#cper td{padding:3px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+#khist td:last-child,#cper td:last-child{text-align:right;color:var(--text)}
+#cper td:first-child{word-break:break-all;padding-right:10px}
 .stk .srow small.up{color:var(--up)}.stk .srow small.down{color:var(--down)}
-.parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:2px 0 22px}
+.parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:2px 0 22px}
 .parts div{min-width:0;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--c);border-radius:6px;background:var(--panel)}
 .parts small{display:block;font-size:12.5px;color:var(--mute)}
 .parts b{display:block;font:600 clamp(16px,4.6vw,22px) var(--num);font-variant-numeric:var(--numv);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .parts .pp{font-size:11.5px;margin-top:2px}
+@media (max-width:640px){.parts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:420px){.parts div{padding:9px 10px}}
+dialog textarea{resize:vertical;font:13px ui-monospace,Menlo,Consolas,monospace;word-break:break-all}
 .stk .sitem{margin-top:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
 .stk .sitem .srow{margin:0;border:0;background:none}
 .stk .sitem:hover{border-color:var(--gold2)}

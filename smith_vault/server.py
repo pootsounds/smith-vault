@@ -8,7 +8,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import auth, db, logo, media, numista, sanitize, spot, update
+from . import auth, crypto, db, logo, media, numista, sanitize, spot, update
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
@@ -181,6 +181,10 @@ def api_sync(h, q, body):
             it["nshape"] = old["nshape"]
         if old and old.get("nid") == it.get("nid") and old.get("nprice") and not it.get("nprice"):
             it["nprice"] = old["nprice"]
+        if it["kind"] == "crypto":           # the balance is owned by the server; new addresses start over
+            it.pop("cbal", None)
+            if old and old.get("cbal") and old.get("coin") == it["coin"] and old.get("addrs") == it["addrs"]:
+                it["cbal"] = old["cbal"]
         clean.append(it)
     ids = [int(x) for x in dels if isinstance(x, int) and not isinstance(x, bool)]
     gp = sanitize.grade_prices(d["gp"]) if "gp" in d else None
@@ -289,6 +293,14 @@ def api_n_recheck(h, q, body):
     return numista.recheck()
 
 
+def api_crypto_refresh(h, q, body):
+    d = json.loads(body or b"{}")
+    only = d.get("id")
+    if only is not None:
+        only = _int(only, 1, 2 ** 53)
+    return crypto.refresh(only)
+
+
 def api_spot(h, q, body):
     return spot.latest()
 
@@ -335,6 +347,7 @@ ROUTES = {
     ("PUT", "/api/settings"): (api_settings_put, 20_000),
     ("GET", "/api/numista/search"): (api_n_search, 0), ("GET", "/api/numista/type"): (api_n_type, 0), ("POST", "/api/numista/attach"): (api_n_attach, 20_000), ("POST", "/api/logo"): (api_logo, 2_000),
     ("POST", "/api/numista/recheck"): (api_n_recheck, 0), ("POST", "/api/numista/prices"): (api_n_prices, 0),
+    ("POST", "/api/crypto/refresh"): (api_crypto_refresh, 2_000),
     ("GET", "/api/spot"): (api_spot, 0), ("POST", "/api/spot/refresh"): (api_spot_refresh, 0),
     ("PUT", "/api/spot/manual"): (api_spot_manual, 20_000), ("GET", "/api/spot/providers"): (api_spot_providers, 0),
     ("PUT", "/api/spot/provider"): (api_spot_provider, 50_000),
@@ -426,7 +439,7 @@ class Handler(BaseHTTPRequestHandler):
             self._json(e.status, {"error": e.msg})
         except (ValueError, TypeError, KeyError, AttributeError) as e:
             self._json(400, {"error": str(e) if isinstance(e, ValueError) else "Bad request."})
-        except (spot.SpotError, numista.NumistaError, update.UpdateError) as e:
+        except (spot.SpotError, numista.NumistaError, update.UpdateError, crypto.CryptoError) as e:
             self._json(503, {"error": str(e)})
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -500,6 +513,12 @@ def _background(stop):
         except Exception as e:
             print("numista price refresh failed:", e, file=sys.stderr)
             db.set_setting("numista_prices_ts", time.time())
+        try:
+            if crypto.due():
+                crypto.refresh()
+        except Exception as e:
+            print("crypto refresh failed:", e, file=sys.stderr)
+            db.set_setting("crypto_ts", time.time())
         if time.time() - last_gc > 86400:
             last_gc = time.time()
             try:

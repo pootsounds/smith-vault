@@ -4,9 +4,9 @@ pictures must be real stored files. Mirrors sanitizeBackup in static/app.js."""
 import math, re, time
 from urllib.parse import urlparse
 
-from . import media
+from . import crypto, media
 
-KINDS = ("bullion", "coin", "note", "stock")
+KINDS = ("bullion", "coin", "note", "stock", "crypto")
 STOCK_SRC = ("sale", "dividend", "book", "appraisal", "own")
 METALS = ("gold", "silver", "platinum", "palladium")
 MAX_ID = 2 ** 53
@@ -69,10 +69,35 @@ def clean_nprice(n):
     return out
 
 
+def clean_cbal(c):
+    """The last balance and price the server found for a crypto item."""
+    if not isinstance(c, dict):
+        return None
+    out = {}
+    for k, hi in (("amt", 1e9), ("usd", 1e8), ("ts", 1e11), ("pts", 1e11)):
+        v = c.get(k)
+        if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v < hi:
+            out[k] = float(v)
+    out["msg"] = txt(c.get("msg"), 200)
+    per = []
+    for p in (c.get("per") if isinstance(c.get("per"), list) else [])[:crypto.MAX_ENTRIES]:
+        if isinstance(p, dict) and isinstance(p.get("e"), str):
+            e = {"e": txt(p["e"], 120), "b": max(0.0, min(1e9, num(p.get("b"))))}
+            if isinstance(p.get("n"), int) and not isinstance(p.get("n"), bool):
+                e["n"] = max(0, min(10 ** 6, p["n"]))
+            per.append(e)
+    out["per"] = per
+    kinds = c.get("kinds")
+    out["kinds"] = {k: v for k, v in kinds.items() if isinstance(k, str) and len(k) <= 8 and v in crypto.TYPES} \
+        if isinstance(kinds, dict) else {}
+    return out
+
+
 def item(r, taken, now_ms=None, img_fn=media.normalize):
     """One item, or None if it is not usable. `taken` is the set of ids already used."""
     if not isinstance(r, dict) or r.get("kind") not in KINDS or not isinstance(r.get("name"), str) \
-            or not r["name"].strip() or (r["kind"] == "bullion" and r.get("metal") not in METALS):
+            or not r["name"].strip() or (r["kind"] == "bullion" and r.get("metal") not in METALS) \
+            or (r["kind"] == "crypto" and r.get("coin") not in crypto.COINS):
         return None
     now_ms = now_ms or int(time.time() * 1000)
     iid = int(num(r.get("id"), 0))
@@ -104,6 +129,16 @@ def item(r, taken, now_ms=None, img_fn=media.normalize):
         it.update(shares=min(1e9, max(0.0, num(r.get("shares")))), value=min(1e9, max(0.0, num(r.get("value")))),
                   vdate=ymd(r.get("vdate")), vsrc=r.get("vsrc") if r.get("vsrc") in STOCK_SRC else "own", vhist=hist, divs=divs,
                   site=https_url(r.get("site")))
+    elif k == "crypto":                                   # public addresses or account keys only; balance looked up by the server
+        addrs = []
+        for a in (r.get("addrs") if isinstance(r.get("addrs"), list) else [])[:crypto.MAX_ENTRIES]:
+            a = crypto.clean_entry(r["coin"], a)
+            if a and a not in addrs:
+                addrs.append(a)
+        it.update(coin=r["coin"], addrs=addrs)
+        cb = clean_cbal(r.get("cbal"))
+        if cb:
+            it["cbal"] = cb
     else:
         it.update(series=txt(r.get("series")), grade=txt(r.get("grade"), 40), value=max(0.0, num(r.get("value"))))
         if k == "coin":

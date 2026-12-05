@@ -40,8 +40,9 @@
   <div class="finder"><input id="q" type="search" placeholder="Search name, year, mint, grade, dealer" aria-label="Search your vault" autocomplete="off"><select id="sort" aria-label="Sort"><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="loss">Biggest loss</option><option value="name">Name, A to Z</option><option value="recent">Recently added</option></select></div>
   <div id="grid"></div>
   <section class="stk" id="stk" aria-label="Private stock"></section>
+  <section class="stk" id="cry" aria-label="Crypto"></section>
   <div class="sold" id="sold"></div>
-  <p class="note">Bullion is valued at the spot prices above. A coin is worth the higher of your own grade price or its silver melt value. Paper currency is worth the value you enter. Private stock is worth your shares times the price you enter. Your vault is stored on your own server.</p>
+  <p class="note">Bullion is valued at the spot prices above. A coin is worth the higher of your own grade price or its silver melt value. Paper currency is worth the value you enter. Private stock is worth your shares times the price you enter. Crypto is worth the balance on the blockchain times the CoinGecko price, both checked every 30 minutes. Your vault is stored on your own server.</p>
 </div>
 
 <dialog id="ldlg" class="wide">
@@ -101,6 +102,25 @@
   <div id="khist"></div>
   <p class="note errmsg" id="kmsg" role="status" style="margin:8px 0 0"></p>
   <div class="actions"><button id="kdel" type="button" class="danger" hidden>Remove</button><button id="kcancel" type="button">Cancel</button><button id="kgo" type="button" class="go">Save</button></div>
+</dialog>
+
+<dialog id="cdlg">
+  <h2 id="ctitle">Add crypto</h2>
+  <p class="note" style="margin:0 0 6px">For coins on a hardware wallet such as a Ledger. Only public information goes here. Never type your recovery words or a private key into anything.</p>
+  <div class="two">
+    <label>Name <input id="cname" placeholder="Ledger Bitcoin" autocomplete="off"></label>
+    <label>Coin <select id="ccoin"><option value="btc">Bitcoin (BTC)</option><option value="ltc">Litecoin (LTC)</option></select></label>
+  </div>
+  <label>Account key (xpub) or addresses, one per line <textarea id="caddrs" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="xpub… or bc1q…"></textarea></label>
+  <p class="note" style="margin:6px 0 0">Best: the account key. In Ledger Live open the account, choose Edit account, then Advanced, and copy the xpub. It covers every address the account uses, including change after you send. A single receive address can miss coins.</p>
+  <div class="two">
+    <label>Total paid (USD) <input id="ccost" type="number" step="0.01" min="0" value="0" autocomplete="off"></label>
+    <label>Date bought <input id="cdate" type="date"></label>
+  </div>
+  <label>Notes <input id="cnotes" autocomplete="off"></label>
+  <div id="cper" class="note"></div>
+  <p class="note errmsg" id="cmsg" role="status" style="margin:8px 0 0"></p>
+  <div class="actions"><button id="cdel" type="button" class="danger" hidden>Remove</button><button id="ccancel" type="button">Cancel</button><button id="cgo" type="button" class="go">Save</button></div>
 </dialog>
 
 <dialog id="udlg">
