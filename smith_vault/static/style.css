@@ -248,8 +248,10 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 
 /* private stock: listed after the other holdings, with the same section header */
 .stk:empty{display:none}
-.stk .sech .r{display:flex;align-items:baseline;gap:14px}
-.stk .sech button{padding:6px 13px;border:1px solid var(--line);border-radius:20px;background:none;color:var(--mute);font:500 13px var(--sans);cursor:pointer}
+.stk .sech{flex-wrap:wrap;row-gap:8px}
+.stk .sech small{white-space:nowrap}
+.stk .sech .r{display:flex;align-items:baseline;gap:14px;margin-left:auto}
+.stk .sech button{white-space:nowrap;padding:6px 13px;border:1px solid var(--line);border-radius:20px;background:none;color:var(--mute);font:500 13px var(--sans);cursor:pointer}
 .stk .sech button:hover{border-color:var(--gold);color:var(--gold)}
 .stk .none{color:var(--mute);font-size:13.5px;margin:0 0 4px}
 .stk .srow{display:grid;grid-template-columns:1fr auto;gap:2px 16px;width:100%;text-align:left;padding:12px 14px;margin-top:8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);font:14px var(--sans);cursor:pointer}

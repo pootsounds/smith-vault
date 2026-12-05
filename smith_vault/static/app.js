@@ -141,7 +141,7 @@ function render(){
   }).join('')+(()=>{const d=gtot,s=d>=0?'g':'l';return `<div class="glr tot" role="img" aria-label="Total vault: ${d>=0?'gain':'loss'} of ${usd(Math.abs(d))}"><span class="nm">Total vault</span><div class="glt">${Math.round(d)===0?'':`<i class="glb ${s}" style="width:${Math.abs(d)/mx*50}%"></i>`}</div><span class="amt ${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div>`})()+`<div class="glax" aria-hidden="true"><span></span><span><span>Loss</span><span>Gain</span></span><span></span></div>`;
   const opts=[['all','All'],['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['paper','Numismatic'],['stock','Private stock'],['crypto','Crypto']];
   $('tabs').innerHTML=opts.map(o=>`<button type="button" aria-pressed="${tab===o[0]}" data-t="${o[0]}">${o[1]}</button>`).join('');
-  $('acts').innerHTML=`<button type="button" id="gpBtn">Grade prices</button><button type="button" id="kadd">Add stock</button><button type="button" id="cadd">Add crypto</button><button type="button" class="add" id="addBtn">Add item</button>`;
+  $('acts').innerHTML=`<button type="button" id="gpBtn">Grade prices</button><button type="button" class="add" id="addBtn">Add item</button>`;
   renderStock();renderCrypto();renderGrid();renderSold();drawPriv();
 }
 const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
@@ -797,9 +797,9 @@ function renderStock(){
   const all=stocks(),S=all.filter(i=>!qstr||i.name.toLowerCase().includes(qstr.toLowerCase())).sort((a,b)=>val(b)-val(a));
   if(qstr&&!S.length){$('stk').innerHTML='';return}
   const st=all.reduce((a,i)=>a+val(i),0);
-  $('stk').innerHTML=`<div class="sech"><h2>Private stock<small>${all.length?all.length+(all.length===1?' holding':' holdings'):'none yet'}</small></h2>${all.length?`<b id="stktot">${usd(st)}</b>`:''}</div>`
+  $('stk').innerHTML=`<div class="sech"><h2>Private stock<small>${all.length?all.length+(all.length===1?' holding':' holdings'):'none yet'}</small></h2><div class="r"><button type="button" id="kadd">Add stock</button>${all.length?`<b id="stktot">${usd(st)}</b>`:''}</div></div>`
    +(all.length?`<div class="grid">${S.map(stockCard).join('')}</div>`
-     :`<p class="none">Shares that are not traded publicly, such as stock in a local bank. Use Add stock above. They count toward your vault total under Private stock.</p>`);
+     :`<p class="none">Shares that are not traded publicly, such as stock in a local bank. Use the Add stock button. They count toward your vault total under Private stock.</p>`);
 }
 function openStock(id){
   const i=id?items.find(x=>x.id==id&&x.kind==='stock'):null;kid=i?i.id:0;
@@ -951,9 +951,9 @@ function renderCrypto(){
   const all=cryptos(),S=all.filter(i=>!qstr||(i.name+' '+(CN[i.coin]||[''])[0]).toLowerCase().includes(qstr.toLowerCase())).sort((a,b)=>val(b)-val(a));
   if(qstr&&!S.length){$('cry').innerHTML='';return}
   const st=all.reduce((a,i)=>a+val(i),0);
-  $('cry').innerHTML=`<div class="sech"><h2>Crypto<small>${all.length?all.length+(all.length===1?' wallet':' wallets'):'none yet'}</small></h2>${all.length?`<b id="crytot">${usd(st)}</b>`:''}</div>`
+  $('cry').innerHTML=`<div class="sech"><h2>Crypto<small>${all.length?all.length+(all.length===1?' wallet':' wallets'):'none yet'}</small></h2><div class="r"><button type="button" id="cadd">Add crypto</button>${all.length?`<b id="crytot">${usd(st)}</b>`:''}</div></div>`
    +(all.length?`<div class="grid">${S.map(cryptoCard).join('')}</div>`
-     :`<p class="none">Bitcoin or Litecoin on a hardware wallet such as a Ledger. Use Add crypto above. The balance is looked up for you, and it counts toward your vault total under Crypto.</p>`);
+     :`<p class="none">Bitcoin or Litecoin on a hardware wallet such as a Ledger. Use the Add crypto button. The balance is looked up for you, and it counts toward your vault total under Crypto.</p>`);
 }
 async function checkCrypto(id){
   cbusy.add(+id);renderCrypto();
