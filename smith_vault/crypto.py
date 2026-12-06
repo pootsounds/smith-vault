@@ -4,7 +4,7 @@ Only public information is used: receive addresses, or the account's extended pu
 (xpub / ypub / zpub / Ltub / Mtub) from which every address the account has used, change
 included, is worked out here. Nothing that can spend coins is ever asked for or stored.
 Balances come from mempool.space (Bitcoin) and litecoinspace.org (Litecoin), prices from the
-owner's pick of CoinGecko (default), Coinbase, Kraken or Bitstamp. All are free and need no key.
+owner's pick of Kraken (default), CoinGecko, Coinbase or Bitstamp. All are free and need no key.
 """
 import hashlib, hmac, json, re, sys, time
 
@@ -307,12 +307,15 @@ def scan_xkey(coin, s, kind=None, lookup=None):
 
 # Where the US dollar price per coin comes from (setting crypto_src). All free, no key.
 SOURCES = {
-    "coingecko": {"name": "CoinGecko", "note": "Average across many exchanges"},
+    "kraken": {"name": "Kraken", "note": "Recommended: every coin, 5 years of history"},
+    "coingecko": {"name": "CoinGecko", "note": "Average across many exchanges, tight free limits"},
     "coinbase": {"name": "Coinbase", "note": "Coinbase spot price"},
-    "kraken": {"name": "Kraken", "note": "Last trade on Kraken"},
     "bitstamp": {"name": "Bitstamp", "note": "Last trade on Bitstamp"},
 }
-SOURCE = "coingecko"
+# Kraken is the default (Dec 2026 checks): one call prices both wallet coins, it lists all 12 market-watch
+# coins, gives 5 years of history in one answer, and took 12 quick calls in a row without refusing.
+# CoinGecko's keyless tier refused after 5 quick calls and stops at one year; Bitstamp's Dogecoin starts in 2022.
+SOURCE = "kraken"
 KRAKEN = {"btc": ("XBTUSD", "XXBTZUSD"), "ltc": ("LTCUSD", "XLTCZUSD")}
 
 

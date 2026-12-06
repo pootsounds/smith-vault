@@ -137,20 +137,20 @@ class Api(unittest.TestCase):
 
     def test_owner_picks_the_price_source(self):
         st = self.e.req("GET", "/api/state")[1]["settings"]
-        self.assertEqual(st["crypto_src"], "coingecko")
+        self.assertEqual(st["crypto_src"], "kraken")                          # default since 1.7.0
         rev = self.e.req("GET", "/api/rev")[1]["rev"]
-        s, j, *_ = self.e.req("PUT", "/api/settings", {"crypto_src": "kraken"})
-        self.assertEqual((s, j["crypto_src"]), (200, "kraken"))
+        s, j, *_ = self.e.req("PUT", "/api/settings", {"crypto_src": "coinbase"})
+        self.assertEqual((s, j["crypto_src"]), (200, "coinbase"))
         self.assertGreater(self.e.req("GET", "/api/rev")[1]["rev"], rev)
         for bad in ("binance", "", 1, None, True, ["kraken"]):
             self.assertEqual(self.e.req("PUT", "/api/settings", {"crypto_src": bad})[0], 400, bad)
-        self.assertEqual(crypto.source(), "kraken")
+        self.assertEqual(crypto.source(), "coinbase")
         self.e.req("POST", "/api/sync", {"upsert": [ITEM]})
         crypto.refresh(lookup=lambda c, a: (0.5, True), price_fn=lambda coins: {"btc": 45000.0})
         it = [i for i in db.all_items() if i["id"] == ITEM["id"]][0]
-        self.assertEqual((it["cbal"]["usd"], it["cbal"]["psrc"]), (45000.0, "kraken"))
+        self.assertEqual((it["cbal"]["usd"], it["cbal"]["psrc"]), (45000.0, "coinbase"))
         db.set_setting("crypto_src", "junk")
-        self.assertEqual(crypto.source(), "coingecko")
+        self.assertEqual(crypto.source(), "kraken")
 
 
 class Resp:

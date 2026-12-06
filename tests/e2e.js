@@ -166,12 +166,12 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.click('#cadd'); ok('add crypto form still offers the pace', await p.isVisible('#cevery') && await p.$eval('#cevery', s => s.value) === '30'); await p.click('#ccancel');
     await p.click('#menuBtn'); await p.click('#dataBtn'); await p.waitForSelector('#cryui .chips');
     ok('menu crypto section remembers the pace', await p.$eval('#cryEvery', s => s.value) === '30');
-    ok('menu crypto section shows CoinGecko by default', await p.getAttribute('[data-csrc="coingecko"]', 'aria-pressed') === 'true');
-    await p.click('[data-csrc="kraken"]'); await p.waitForTimeout(400);
-    ok('menu shows the picked source', await p.getAttribute('[data-csrc="kraken"]', 'aria-pressed') === 'true' && /Kraken/.test(await p.textContent('#crymsg')));
+    ok('menu crypto section shows Kraken by default', await p.getAttribute('[data-csrc="kraken"]', 'aria-pressed') === 'true');
+    await p.click('[data-csrc="coinbase"]'); await p.waitForTimeout(400);
+    ok('menu shows the picked source', await p.getAttribute('[data-csrc="coinbase"]', 'aria-pressed') === 'true' && /Coinbase/.test(await p.textContent('#crymsg')));
     await p.selectOption('#cryEvery', '120'); await p.waitForTimeout(400);
     const stS = await (await ctx.request.get(base + '/api/state')).json();
-    ok('menu saves the price source and pace on the server', stS.settings.crypto_src === 'kraken' && stS.settings.crypto_sec === 120, JSON.stringify([stS.settings.crypto_src, stS.settings.crypto_sec]));
+    ok('menu saves the price source and pace on the server', stS.settings.crypto_src === 'coinbase' && stS.settings.crypto_sec === 120, JSON.stringify([stS.settings.crypto_src, stS.settings.crypto_sec]));
     await p.click('[data-crynow]'); await p.waitForTimeout(500);
     ok('check all wallets now runs from the menu', /Checked 0 wallets/.test(await p.textContent('#crymsg')), await p.textContent('#crymsg'));
     // market watch: up to three coins picked in the menu, shown as price lines under the spot prices
