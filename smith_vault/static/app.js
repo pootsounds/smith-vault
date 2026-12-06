@@ -60,6 +60,7 @@ function setSpot(s){spotInfo=s;spot=Object.assign({},s.prices);spotTs=s.as_of}
 function applyState(s){
   applyBrand(s.settings.owner_name);rev=s.rev;ver=s.version;items=s.items;gp=s.gp||{};typeImg=s.typeImg||{};setSpot(s.spot);settings=s.settings;canUpdate=!!s.update.enabled;authInfo=s.auth||{mode:'none',username:''};
   if(s.settings.look&&!lookBusy){const was=JSON.stringify(lookOf());setLook(s.settings.look);if(JSON.stringify(lookOf())!==was)applyFont()}
+  mkSync();
   snap=snapOf();gpSnap=JSON.stringify(gp);tiSnap=JSON.stringify(typeImg);
   items.forEach(i=>{if(i.kind==='coin'&&!i.year){const r=ymOf(i.series);if(r){i.year=r[0];i.mint=r[1]}}});
   if(dirty())save();
@@ -1014,12 +1015,13 @@ const CEV=[[30,'30 seconds'],[60,'1 minute'],[120,'2 minutes'],[300,'5 minutes']
 function drawCry(msg,bad){
   const src=settings.crypto_src||'coingecko',sec=settings.crypto_sec||1800,ts=settings.crypto_ts,has=cryptos().length;
   $('cryui').innerHTML=`<h4 class="ls">Price source</h4><div class="chips">${CSRC.map(x=>`<button type="button" data-csrc="${x[0]}" aria-pressed="${x[0]===src}" style="background:var(--panel);color:var(--text)"><b>${x[1]}</b><small>${x[2]}</small></button>`).join('')}</div>`
+    +mkPicker()
     +`<h4 class="ls">How often</h4><div class="spform"><label>Check all crypto wallets every<select id="cryEvery">${CEV.map(x=>`<option value="${x[0]}"${x[0]===sec?' selected':''}>${x[1]}</option>`).join('')}</select></label><p class="use">30 seconds is the fastest. A slower pace is easier on the free lookup services, especially for a wallet entered with its account key (xpub).</p></div>`
     +`<div class="picbtns" style="margin-top:12px"><button type="button" class="pbtn gold" data-crynow="1"${has?'':' disabled'}>Check all wallets now</button></div>`
     +`<p class="ld" style="margin-top:8px">${has?(ts?'Last checked '+new Date(ts*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.':'Not checked yet.'):'No crypto wallets yet. Use Add crypto on the main page.'}</p><p class="ld ${bad?'errmsg':'okmsg'}" id="crymsg" role="status" style="margin-top:8px">${msg?esc(msg):''}</p>`;
 }
 async function crySet(body,said){
-  try{settings=await api('PUT','/api/settings',body);drawCry(said)}catch(e){drawCry(e.message,true)}
+  try{settings=await api('PUT','/api/settings',body);drawCry(said);mkSync()}catch(e){drawCry(e.message,true)}
 }
 async function cryNow(){
   drawCry('Checking…');cryptos().forEach(i=>cbusy.add(i.id));renderCrypto();
@@ -1031,7 +1033,7 @@ async function cryNow(){
 }
 document.addEventListener('change',e=>{if(e.target.id==='cryEvery')crySet({crypto_sec:+e.target.value},'Saved. The next check follows the new pace.')});
 document.addEventListener('click',e=>{const t=e.target;
-  const s=t.closest&&t.closest('[data-csrc]');if(s&&s.dataset.csrc!==(settings.crypto_src||'coingecko'))crySet({crypto_src:s.dataset.csrc},'Saved. Prices come from '+CSRC.find(x=>x[0]===s.dataset.csrc)[1]+' from the next check. Use Check all wallets now to update right away.');
+  const s=t.closest&&t.closest('[data-csrc]');if(s&&s.dataset.csrc!==(settings.crypto_src||'coingecko'))crySet({crypto_src:s.dataset.csrc},'Saved. Prices come from '+CSRC.find(x=>x[0]===s.dataset.csrc)[1]+' from the next check, and the market lines switch now. Use Check all wallets now to update the wallets right away.');
   if(t.closest&&t.closest('[data-crynow]'))cryNow();
 });
 document.addEventListener('click',e=>{const t=e.target;
@@ -1042,3 +1044,86 @@ document.addEventListener('click',e=>{const t=e.target;
   if(t.id==='cgo')saveCrypto();
   if(t.id==='cdel'&&cid){$('cdlg').close();askRemove(cid)}
 });
+
+/* ---- crypto markets: price over time for up to three coins (settings.crypto_watch) over a span picked on the page
+   (settings.crypto_range), from the same source as the wallets (settings.crypto_src). The server fetches and caches the
+   lines (GET /api/crypto/market); the page asks again every minute while open. Touching a line reads the price at that time. ---- */
+const MKR=[['1d','Day','past day'],['7d','Week','past week'],['30d','Month','past month'],['90d','3 Months','past three months'],['1y','Year','past year']];
+const MKC={btc:['#f2a33a','₿'],eth:['#9aa6f7','Ξ'],ltc:['#a9bcd6','Ł'],sol:['#b993f2','◎'],xrp:['#7fc0de','X'],doge:['#d9b85c','Ð'],ada:['#6c97e6','₳'],avax:['#e87474','A'],link:['#6f8ff0','⬡'],dot:['#e86aa4','●'],bch:['#86c98f','₿'],xlm:['#cfd2dc','✦']};
+const MKX=95;     // the line stops a little short of the right edge so the live dot is not cut off
+let mkData=null,mkSig='',mkLoading=false,mkPend=null,mkTimer=null,mkErr='';
+const mkWant=()=>[settings.crypto_src||'coingecko',(settings.crypto_watch||[]).join(','),mkPend||settings.crypto_range||'7d'].join('|');
+function mkSync(){if(mkPend||mkLoading)return;if(mkWant()!==mkSig)loadMarket()}
+async function loadMarket(){
+  if(!(settings.crypto_watch||[]).length){mkData=null;mkSig=mkWant();renderMarket();return}
+  mkLoading=true;const want=mkWant();renderMarket();
+  try{mkData=await api('GET','/api/crypto/market');mkErr='';mkSig=[mkData.src,mkData.coins.map(c=>c.coin).join(','),mkData.range].join('|')}
+  catch(e){mkErr=e.message;mkSig=want}
+  mkLoading=false;renderMarket();
+  if(!mkTimer)mkTimer=setInterval(()=>{if(!document.hidden&&!mkPend&&!mkLoading&&!document.querySelector('.mt.scrub'))loadMarket()},60000);
+}
+const fmtc=v=>v>=1?'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'$'+(+v.toPrecision(4)).toString();
+const mkWhen=(t,r)=>new Date(t*1000).toLocaleString('en-US',r==='1d'||r==='7d'?{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric',year:'numeric'});
+function mkTile(c,r){
+  const P=c.pts||[],col=MKC[c.coin]||['#cfd2dc',c.sym[0]];
+  const head=`<div class="mth"><span class="mtg" aria-hidden="true">${col[1]}</span><span class="mtn"><b>${esc(c.name)}</b><small>${esc(c.sym)}</small></span>`;
+  if(P.length<2)return `<article class="mt" style="--cc:${col[0]}">${head}</div><p class="mtx">${esc(c.msg||'No prices yet.')}</p></article>`;
+  const ps=P.map(p=>p[1]),lo=Math.min(...ps),hi=Math.max(...ps),t0=P[0][0],t1=P[P.length-1][0],first=ps[0],last=ps[ps.length-1];
+  const pad=(hi-lo)*.12||hi*.01,y0=lo-pad,y1=hi+pad,X=t=>(t-t0)/(t1-t0||1)*MKX,Y=v=>(1-(v-y0)/(y1-y0))*100;
+  const line=P.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(2)+' '+Y(p[1]).toFixed(2)).join(' ');
+  const ch=(last/first-1)*100,up=ch>=0,base=Y(first).toFixed(2);
+  return `<article class="mt" style="--cc:${col[0]}" data-mk="${c.coin}">${head}<span class="mtc ${up?'up':'down'}" aria-label="${up?'Up':'Down'} ${Math.abs(ch).toFixed(2)} percent over the ${MKR.find(x=>x[0]===r)[2]}">${up?'▲':'▼'} ${Math.abs(ch).toFixed(2)}%</span></div>`
+   +`<div class="mtp" data-p>${fmtc(last)}</div><div class="mtd" data-d>${c.msg?`<span class="warn">${esc(c.msg)}</span>`:'Now'}</div>`
+   +`<div class="mtw" role="img" aria-label="${esc(c.name)} price over the ${MKR.find(x=>x[0]===r)[2]}, from ${fmtc(first)} to ${fmtc(last)}, low ${fmtc(lo)}, high ${fmtc(hi)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="mg-${c.coin}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--cs);stop-opacity:.34"/><stop offset=".7" style="stop-color:var(--cs);stop-opacity:.06"/><stop offset="1" style="stop-color:var(--cs);stop-opacity:0"/></linearGradient></defs>`
+   +`<line x1="0" x2="100" y1="${base}" y2="${base}" class="mtb" vector-effect="non-scaling-stroke"/><path d="${line} L${MKX} 100 L0 100 Z" fill="url(#mg-${c.coin})"/><path d="${line}" class="mtl" vector-effect="non-scaling-stroke"/></svg>`
+   +`<i class="mtv" hidden></i><i class="mtdot" style="left:${X(t1).toFixed(2)}%;top:${Y(last).toFixed(2)}%"></i></div>`
+   +`<div class="mtf"><span>Low <b>${fmtc(lo)}</b></span><span>High <b>${fmtc(hi)}</b></span></div></article>`;
+}
+function renderMarket(){
+  const el=$('cmk'),w=settings.crypto_watch||[];el.hidden=!w.length;if(!w.length){el.innerHTML='';return}
+  const r=mkPend||(mkData&&mkData.range)||settings.crypto_range||'7d',src=mkData?mkData.src_name:(CSRC.find(x=>x[0]===(settings.crypto_src||'coingecko'))||[])[1];
+  const coins=mkData?mkData.coins:w.map(k=>({coin:k,name:((settings.market_coins||[]).find(x=>x[0]===k)||[k,k.toUpperCase()])[1],sym:k.toUpperCase(),pts:[],msg:mkErr||'Loading…'}));
+  const newest=mkData?Math.max(0,...mkData.coins.map(c=>c.ts||0)):0;
+  el.innerHTML=`<div class="glh cmh"><div><h2>Crypto markets</h2><small>${esc(src||'')} · ${MKR.find(x=>x[0]===r)[2]}${newest?' · updated '+ago(Math.round((Date.now()/1000-newest)/60)):''}</small></div><button type="button" class="lk mkpick" id="mkPick">Choose coins</button></div>`
+   +`<div class="mkr" role="group" aria-label="Time span">${MKR.map(x=>`<button type="button" data-mkr="${x[0]}" aria-pressed="${x[0]===r}">${x[1]}</button>`).join('')}</div>`
+   +`<div class="mts${mkPend?' busy':''}">${coins.map(c=>mkTile(c,r)).join('')}</div>`+(mkErr&&mkData?`<p class="ld errmsg" style="margin-top:8px">${esc(mkErr)}</p>`:'');
+}
+async function mkRange(r){
+  if(r===(mkPend||(mkData&&mkData.range)||settings.crypto_range))return;
+  mkPend=r;renderMarket();
+  try{settings=await api('PUT','/api/settings',{crypto_range:r});mkPend=null;await loadMarket()}
+  catch(e){mkPend=null;mkErr=e.message;renderMarket()}
+}
+/* the market watch picker in the menu's Crypto section */
+function mkPicker(){
+  const w=settings.crypto_watch||[],L=settings.market_coins||[];
+  return `<h4 class="ls">Market watch</h4><p class="ld">Up to three coins to follow on the main page, priced by the source above. ${w.length} of 3 picked${w.length?'':', so the section is hidden'}.</p><div class="chips mkchips">${L.map(x=>`<button type="button" data-mkc="${x[0]}" aria-pressed="${w.includes(x[0])}" style="background:var(--panel);color:var(--text)"><b><span style="color:${(MKC[x[0]]||['var(--gold)'])[0]}">${(MKC[x[0]]||['',''])[1]}</span> ${esc(x[1])}</b><small>${esc(x[2])}</small></button>`).join('')}</div>`;
+}
+function mkToggle(k){
+  const w=(settings.crypto_watch||[]).slice(),i=w.indexOf(k);
+  if(i>=0)w.splice(i,1);else{if(w.length>=3){drawCry('Three coins are already picked. Tap one of them to take it off first.',true);return}w.push(k)}
+  crySet({crypto_watch:w},w.length?'Saved. The market watch now follows '+w.map(x=>((settings.market_coins||[]).find(y=>y[0]===x)||[x,x])[1]).join(', ')+'.':'Saved. The market watch is hidden until you pick a coin.');
+}
+document.addEventListener('click',e=>{const t=e.target;
+  const r=t.closest&&t.closest('[data-mkr]');if(r){mkRange(r.dataset.mkr);return}
+  const c=t.closest&&t.closest('[data-mkc]');if(c){mkToggle(c.dataset.mkc);return}
+  if(t.id==='mkPick'){drawData();$('ddlg').showModal();const s=$('cryui');if(s&&s.scrollIntoView)s.scrollIntoView({block:'start'})}
+});
+/* touch or hover a line to read the price at that moment */
+function mkScrub(e,end){
+  const w=e.target.closest&&e.target.closest('.mtw');if(!w)return;
+  const tile=w.closest('.mt'),c=mkData&&mkData.coins.find(x=>x.coin===tile.dataset.mk);if(!c||(c.pts||[]).length<2)return;
+  const P=c.pts,v=tile.querySelector('.mtv'),dot=tile.querySelector('.mtdot'),ps=P.map(p=>p[1]),lo=Math.min(...ps),hi=Math.max(...ps),pad=(hi-lo)*.12||hi*.01;
+  const pick=p=>{const t0=P[0][0],t1=P[P.length-1][0];return [(p[0]-t0)/(t1-t0||1)*MKX,(1-(p[1]-(lo-pad))/((hi+pad)-(lo-pad)))*100]};
+  if(end){tile.classList.remove('scrub');v.hidden=true;const [x,y]=pick(P[P.length-1]);dot.style.left=x+'%';dot.style.top=y+'%';tile.querySelector('[data-p]').textContent=fmtc(P[P.length-1][1]);tile.querySelector('[data-d]').innerHTML=c.msg?`<span class="warn">${esc(c.msg)}</span>`:'Now';return}
+  const b=w.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-b.left)/(b.width*MKX/100))),t=P[0][0]+f*(P[P.length-1][0]-P[0][0]);
+  let p=P[0];for(const q of P){if(Math.abs(q[0]-t)<Math.abs(p[0]-t))p=q}
+  const [x,y]=pick(p);tile.classList.add('scrub');v.hidden=false;v.style.left=x+'%';dot.style.left=x+'%';dot.style.top=y+'%';
+  const ch=(p[1]/P[0][1]-1)*100;
+  tile.querySelector('[data-p]').textContent=fmtc(p[1]);tile.querySelector('[data-d]').innerHTML=esc(mkWhen(p[0],mkData.range))+` · <span class="${ch>=0?'up':'down'}">${ch>=0?'+':'−'}${Math.abs(ch).toFixed(2)}%</span>`;
+}
+document.addEventListener('pointermove',e=>mkScrub(e,false));
+document.addEventListener('pointerdown',e=>mkScrub(e,false));
+document.addEventListener('pointerout',e=>{if(e.target.closest&&e.target.closest('.mtw')&&!(e.relatedTarget&&e.relatedTarget.closest&&e.relatedTarget.closest('.mtw')===e.target.closest('.mtw')))mkScrub(e,true)});
+document.addEventListener('pointerup',e=>{if(e.pointerType!=='mouse')mkScrub(e,true)});
+document.addEventListener('pointercancel',e=>mkScrub(e,true));

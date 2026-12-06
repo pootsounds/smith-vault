@@ -17,6 +17,14 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
   const errors = [];
   const open = async (ctx, how = 'login') => {
     const page = await ctx.newPage();
+    // crypto markets: answered here from the saved choices so the test needs no internet
+    await page.route('**/api/crypto/market', async r => {
+      const st = await (await ctx.request.get(base + '/api/state')).json(), s = st.settings, now = Math.floor(Date.now() / 1000);
+      const base0 = { btc: 40000, eth: 1500, ltc: 30, sol: 60, xrp: 0.7, doge: 0.05 };
+      const coins = s.crypto_watch.map((c, k) => ({ coin: c, name: s.market_coins.find(x => x[0] === c)[1], sym: c.toUpperCase(), ts: now, msg: '',
+        pts: Array.from({ length: 60 }, (_, i) => [now - (59 - i) * 3600, +((base0[c] || 10) * (1 + 0.1 * Math.sin(i / 8 + k) + i / 600)).toFixed(6)]) }));
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ src: s.crypto_src, src_name: s.crypto_src, range: s.crypto_range, coins }) });
+    });
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
     page.on('pageerror', e => errors.push('pageerror ' + e.message));
     page.on('dialog', d => d.accept());
@@ -166,6 +174,34 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('menu saves the price source and pace on the server', stS.settings.crypto_src === 'kraken' && stS.settings.crypto_sec === 120, JSON.stringify([stS.settings.crypto_src, stS.settings.crypto_sec]));
     await p.click('[data-crynow]'); await p.waitForTimeout(500);
     ok('check all wallets now runs from the menu', /Checked 0 wallets/.test(await p.textContent('#crymsg')), await p.textContent('#crymsg'));
+    // market watch: up to three coins picked in the menu, shown as price lines under the spot prices
+    ok('market watch offers coins with three picked by default', (await p.locator('[data-mkc]').count()) >= 10 && (await p.locator('[data-mkc][aria-pressed="true"]').count()) === 3);
+    await p.click('[data-mkc="sol"]'); await p.waitForTimeout(200);
+    ok('market watch refuses a fourth coin', /Three coins/.test(await p.textContent('#crymsg')) && await p.getAttribute('[data-mkc="sol"]', 'aria-pressed') === 'false');
+    await p.click('[data-mkc="eth"]'); await p.waitForTimeout(400); await p.click('[data-mkc="sol"]'); await p.waitForTimeout(400);
+    const stW = await (await ctx.request.get(base + '/api/state')).json();
+    ok('market watch picks are saved on the server', JSON.stringify(stW.settings.crypto_watch) === '["btc","ltc","sol"]', JSON.stringify(stW.settings.crypto_watch));
+    await p.click('#dclose'); await p.waitForTimeout(500);
+    ok('market section shows the picked coins', (await p.locator('#cmk .mt').count()) === 3 && /Solana/.test(await p.textContent('#cmk')) && !/Ethereum/.test(await p.textContent('#cmk')), await p.textContent('#cmk'));
+    ok('market tiles draw a price line', (await p.locator('#cmk .mtl').count()) === 3);
+    await p.click('[data-mkr="30d"]'); await p.waitForFunction(() => document.querySelector('[data-mkr="30d"]').getAttribute('aria-pressed') === 'true' && !document.querySelector('.mts.busy'));
+    const stR = await (await ctx.request.get(base + '/api/state')).json();
+    ok('market time span is saved on the server', stR.settings.crypto_range === '30d', stR.settings.crypto_range);
+    await p.$eval('#cmk', e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(100);
+    const pNow = await p.textContent('#cmk .mt [data-p]'), wb = await (await p.$('#cmk .mtw')).boundingBox();
+    await p.mouse.move(wb.x + wb.width * 0.2, wb.y + wb.height / 2); await p.waitForTimeout(150);
+    ok('touching a line reads an earlier price', (await p.textContent('#cmk .mt [data-p]')) !== pNow && !!(await p.$('#cmk .mt.scrub')) && !/Now/.test(await p.textContent('#cmk .mt [data-d]')));
+    await p.mouse.move(3, 3); await p.waitForTimeout(150);
+    ok('leaving the line shows the latest price again', (await p.textContent('#cmk .mt [data-p]')) === pNow);
+    await p.click('#mkPick'); await p.waitForSelector('#cryui [data-mkc]');
+    ok('Choose coins opens the menu crypto section', await p.$eval('#ddlg', d => d.open));
+    for (const c of ['btc', 'ltc', 'sol']) { await p.click(`[data-mkc="${c}"]`); await p.waitForTimeout(300); }
+    await p.click('#dclose'); await p.waitForTimeout(300);
+    ok('market section hides when no coin is picked', await p.$eval('#cmk', e => e.hidden));
+    await p.evaluate(async () => { settings = await api('PUT', '/api/settings', { crypto_watch: ['btc', 'eth', 'ltc'] }); mkSync(); });
+    const bad = await p.evaluate(async () => { const out = []; for (const b of [{ crypto_watch: ['btc', 'eth', 'ltc', 'sol'] }, { crypto_watch: ['nope'] }, { crypto_range: '2y' }]) { try { await api('PUT', '/api/settings', b); out.push('taken') } catch (e) { out.push('refused') } } return out.join(','); });
+    ok('server refuses bad market choices', bad === 'refused,refused,refused', bad);
+    await p.click('#menuBtn'); await p.click('#dataBtn'); await p.waitForSelector('#cryui .chips');
     await p.click('#dclose');
     const cw = stC.items.find(i => i.kind === 'crypto');
     ok('crypto wallet saved with its account key', cw && cw.coin === 'btc' && cw.addrs.length === 1 && cw.addrs[0] === ZP && cw.cost === 15000, JSON.stringify(cw));
