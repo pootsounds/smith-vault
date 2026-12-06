@@ -61,6 +61,7 @@ function applyState(s){
   applyBrand(s.settings.owner_name);rev=s.rev;ver=s.version;items=s.items;gp=s.gp||{};typeImg=s.typeImg||{};setSpot(s.spot);settings=s.settings;canUpdate=!!s.update.enabled;authInfo=s.auth||{mode:'none',username:''};
   if(s.settings.look&&!lookBusy){const was=JSON.stringify(lookOf());setLook(s.settings.look);if(JSON.stringify(lookOf())!==was)applyFont()}
   mkSync();
+  if(Array.isArray(s.settings.fold)&&!foldBusy){folded=new Set(s.settings.fold);try{localStorage.setItem('vault-fold',JSON.stringify(s.settings.fold))}catch(e){}}
   snap=snapOf();gpSnap=JSON.stringify(gp);tiSnap=JSON.stringify(typeImg);
   items.forEach(i=>{if(i.kind==='coin'&&!i.year){const r=ymOf(i.series);if(r){i.year=r[0];i.mint=r[1]}}});
   if(dirty())save();
@@ -137,15 +138,33 @@ function render(){
   const md=melt-mcost,showMelt=sc.length>0&&mcost>0&&gk2.some(x=>x[0]==='paper');
   const mx=Math.max(1,Math.abs(gtot),showMelt?Math.abs(md):0,...gk2.map(x=>Math.abs(x[1])));
   $('gch').hidden=!gk2.length;
-  $('gch').innerHTML=!gk2.length?'':`<div class="glh"><h2>Gain or loss by type</h2><small>Value now minus what you paid. Striped bar: silver coins at melt only</small></div>`+gk2.map(([k,d])=>{
+  $('gch').innerHTML=!gk2.length?'':`<div class="glh"><h2><button type="button" class="fold" data-fold="gch" aria-expanded="true">Gain or loss by type</button></h2><small class="gd">Value now minus what you paid. Striped bar: silver coins at melt only</small></div>`
+   +`<div class="fsum">${gk2.map(([k,d])=>fsItem(`<i class="dot" style="background:${META[k][1]}"></i>${META[k][0]}`,`<span class="${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span>`)).join('')}${fsItem('Total vault',`<span class="${gtot>=0?'up':'down'}">${gtot>=0?'+':'−'}${usd(Math.abs(gtot))}</span>`,'tot')}</div>`+gk2.map(([k,d])=>{
     const w=Math.abs(d)/mx*50,s=d>=0?'g':'l';
     return `<div class="glr" role="img" aria-label="${META[k][0]}: ${d>=0?'gain':'loss'} of ${usd(Math.abs(d))}"><span class="nm"><i class="dot" style="background:${META[k][1]}"></i>${META[k][0]}</span><div class="glt">${Math.round(d)===0?'':`<i class="glb ${s}" style="width:${w}%"></i>`}</div><span class="amt ${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div>`+(k==='paper'&&showMelt?`<div class="glr sb" role="img" aria-label="Silver coins valued at melt only: ${md>=0?'gain':'loss'} of ${usd(Math.abs(md))}"><span class="nm">Coins at melt</span><div class="glt">${Math.round(md)===0?'':`<i class="glb ${md>=0?'g':'l'}" style="width:${Math.abs(md)/mx*50}%"></i>`}</div><span class="amt">${md>=0?'+':'−'}${usd(Math.abs(md))}</span></div>`:'');
   }).join('')+(()=>{const d=gtot,s=d>=0?'g':'l';return `<div class="glr tot" role="img" aria-label="Total vault: ${d>=0?'gain':'loss'} of ${usd(Math.abs(d))}"><span class="nm">Total vault</span><div class="glt">${Math.round(d)===0?'':`<i class="glb ${s}" style="width:${Math.abs(d)/mx*50}%"></i>`}</div><span class="amt ${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div>`})()+`<div class="glax" aria-hidden="true"><span></span><span><span>Loss</span><span>Gain</span></span><span></span></div>`;
   const opts=[['all','All'],['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['paper','Numismatic'],['stock','Private stock'],['crypto','Crypto']];
   $('tabs').innerHTML=opts.map(o=>`<button type="button" aria-pressed="${tab===o[0]}" data-t="${o[0]}">${o[1]}</button>`).join('');
   $('acts').innerHTML=`<button type="button" id="gpBtn">Grade prices</button><button type="button" class="add" id="addBtn">Add item</button>`;
-  renderStock();renderCrypto();renderGrid();renderSold();drawPriv();
+  $('spotSum').innerHTML=Object.keys(spot).map(m=>fsItem(`<i class="dot" style="background:${META[m][1]}"></i>${META[m][0]}`,fmtSpot(spot[m]))).join('')+(gs?fsItem('Gold : silver',gs.toFixed(1)+' : 1','rat'):'')+(spotInfo&&spotInfo.stale?`<span class="fi warn">Out of date</span>`:'');
+  renderStock();renderCrypto();renderGrid();renderSold();drawPriv();applyFold();
 }
+/* ---- folding: the spot, crypto market and gain-or-loss sections can each fold down to one condensed line of their
+   main numbers. Which ones are folded is a server setting (settings.fold) so every device follows; localStorage only
+   paints it before the vault has loaded. ---- */
+const fsItem=(l,v,c)=>`<span class="fi${c?' '+c:''}"><span class="fl">${l}</span><b>${v}</b></span>`;
+let folded=new Set(),foldBusy=0,foldT=null;try{folded=new Set(JSON.parse(localStorage.getItem('vault-fold')||'[]'))}catch(e){}
+const FOLDSEC={spot:'mkt',cmk:'cmk',gch:'gch'};
+function applyFold(){
+  for(const k in FOLDSEC){const el=$(FOLDSEC[k]);if(!el)continue;const f=folded.has(k);el.classList.toggle('folded',f);
+    el.querySelectorAll('[data-fold]').forEach(b=>{b.setAttribute('aria-expanded',String(!f));b.title=f?'Show the full section':'Fold to a summary'})}
+}
+function toggleFold(k){
+  if(folded.has(k))folded.delete(k);else folded.add(k);applyFold();
+  const L=Object.keys(FOLDSEC).filter(x=>folded.has(x));try{localStorage.setItem('vault-fold',JSON.stringify(L))}catch(e){}
+  clearTimeout(foldT);foldBusy++;foldT=setTimeout(()=>{api('PUT','/api/settings',{fold:Object.keys(FOLDSEC).filter(x=>folded.has(x))}).then(r=>{settings=r}).catch(()=>{}).finally(()=>{foldBusy--})},300);
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-fold]');if(b)toggleFold(b.dataset.fold)});
 const EYE='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 6 12 6s9.5 6 9.5 6-3.5 6-9.5 6S2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>';
 const EYEOFF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 6.2A9.8 9.8 0 0 1 12 6c5 0 8.5 4 9.5 6a14 14 0 0 1-3 3.8M6.5 7.6A14 14 0 0 0 2.5 12c1 2 4.5 6 9.5 6 1.5 0 2.8-.4 4-.9"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
 function drawPriv(){const b=$('privBtn');const l=priv?'Show dollar amounts':'Hide dollar amounts';b.setAttribute('aria-pressed',String(priv));b.setAttribute('aria-label',l);b.title=l;b.innerHTML=priv?EYEOFF:EYE}
@@ -1084,9 +1103,21 @@ function renderMarket(){
   const r=mkPend||(mkData&&mkData.range)||settings.crypto_range||'7d',src=mkData?mkData.src_name:(CSRC.find(x=>x[0]===(settings.crypto_src||'kraken'))||[])[1];
   const coins=mkData?mkData.coins:w.map(k=>({coin:k,name:((settings.market_coins||[]).find(x=>x[0]===k)||[k,k.toUpperCase()])[1],sym:k.toUpperCase(),pts:[],msg:mkErr||'Loading…'}));
   const newest=mkData?Math.max(0,...mkData.coins.map(c=>c.ts||0)):0;
-  el.innerHTML=`<div class="glh cmh"><div><h2>Crypto markets</h2><small>${esc(src||'')} · ${MKR.find(x=>x[0]===r)[2]}${newest?' · updated '+ago(Math.round((Date.now()/1000-newest)/60)):''}</small></div><button type="button" class="lk mkpick" id="mkPick">Choose coins</button></div>`
+  el.innerHTML=`<div class="glh cmh"><div><h2><button type="button" class="fold" data-fold="cmk" aria-expanded="true">Crypto markets</button></h2><small>${esc(src||'')} · ${MKR.find(x=>x[0]===r)[2]}${newest?' · updated '+ago(Math.round((Date.now()/1000-newest)/60)):''}</small></div><button type="button" class="lk mkpick" id="mkPick">Choose coins</button></div>`
+   +`<div class="fsum mksum">${coins.map(c=>mkMini(c)).join('')}</div>`
    +`<div class="mkr" role="group" aria-label="Time span">${MKR.map(x=>`<button type="button" data-mkr="${x[0]}" aria-pressed="${x[0]===r}" aria-label="${x[1]}"><span class="mkl">${x[1]}</span><span class="mks" aria-hidden="true">${x[3]}</span></button>`).join('')}</div>`
    +`<div class="mts${mkPend?' busy':''}">${coins.map(c=>mkTile(c,r)).join('')}</div>`+(mkData&&mkData.note?`<p class="ld mknote">${esc(mkData.note)}</p>`:'')+(mkErr&&mkData?`<p class="ld errmsg" style="margin-top:8px">${esc(mkErr)}</p>`:'');
+  applyFold();
+}
+/* the folded view of one coin: glyph, price, change over the span and a small line */
+function mkMini(c){
+  const P=c.pts||[],col=MKC[c.coin]||['#cfd2dc',c.sym[0]];
+  const g=`<span class="mtg" aria-hidden="true">${col[1]}</span><span class="fl">${esc(c.sym)}</span>`;
+  if(P.length<2)return `<span class="fi mki" style="--cc:${col[0]}">${g}<b class="mute">${esc(c.msg||'…')}</b></span>`;
+  const ps=P.map(p=>p[1]),lo=Math.min(...ps),hi=Math.max(...ps),t0=P[0][0],t1=P[P.length-1][0],ch=(ps[ps.length-1]/ps[0]-1)*100,up=ch>=0;
+  const step=Math.max(1,Math.floor(P.length/60)),Q=P.filter((p,i)=>i%step===0||i===P.length-1);
+  const d=Q.map((p,i)=>(i?'L':'M')+((p[0]-t0)/(t1-t0||1)*100).toFixed(1)+' '+(hi>lo?(1-(p[1]-lo)/(hi-lo))*100:50).toFixed(1)).join(' ');
+  return `<span class="fi mki" style="--cc:${col[0]}">${g}<b>${fmtc(ps[ps.length-1])}</b><span class="mkc ${up?'up':'down'}">${up?'▲':'▼'} ${Math.abs(ch).toFixed(2)}%</span><svg class="mksp" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" vector-effect="non-scaling-stroke"/></svg></span>`;
 }
 async function mkRange(r){
   if(r===(mkPend||(mkData&&mkData.range)||settings.crypto_range))return;

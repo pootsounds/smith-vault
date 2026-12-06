@@ -134,6 +134,16 @@ class Series(unittest.TestCase):
         s = market.series("btc", "1d", "kraken", lambda c, r, n: [(NOW - 5 * 86400, 1.0)] + self.line(), NOW)
         self.assertEqual(len(s["pts"]), 3)
 
+    def test_fold_setting(self):
+        s, j, *_ = self.e.req("GET", "/api/state")
+        self.assertIsNone(j["settings"]["fold"])          # nothing chosen yet: the page keeps its own copy
+        for bad in ({"fold": "spot"}, {"fold": ["spot", "spot"]}, {"fold": ["holdings"]}, {"fold": [1]},
+                    {"fold": ["spot", "cmk", "gch", "x"]}):
+            self.assertEqual(self.e.req("PUT", "/api/settings", bad)[0], 400, bad)
+        s, j, *_ = self.e.req("PUT", "/api/settings", {"fold": ["gch", "spot"]})
+        self.assertEqual((s, j["fold"]), (200, ["spot", "gch"]))
+        self.assertEqual(self.e.req("PUT", "/api/settings", {"fold": []})[1]["fold"], [])
+
     def test_settings_and_endpoint(self):
         s, j, *_ = self.e.req("GET", "/api/state")
         self.assertEqual((j["settings"]["crypto_watch"], j["settings"]["crypto_range"]), (["btc", "eth", "ltc"], "7d"))

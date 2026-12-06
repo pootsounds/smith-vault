@@ -354,3 +354,42 @@ dialog textarea{resize:vertical;font:13px ui-monospace,Menlo,Consolas,monospace;
   .mth{grid-area:h}.mtp{grid-area:p;font-size:25px;margin-top:10px;align-self:end}.mtd{grid-area:d;align-self:start}
   .mtw{grid-area:w;height:66px;margin:10px -16px 0 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%);mask-image:linear-gradient(90deg,transparent,#000 14%)}.mtf{grid-area:f}.mtx{grid-column:1/-1}
 }
+
+/* folding: the spot, crypto market and gain-or-loss sections fold down to one condensed line of their main numbers */
+.fold{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:9px;font:inherit;color:inherit;letter-spacing:inherit;border-radius:4px}
+.fold::after{content:"";width:7px;height:7px;border-right:1.6px solid var(--gold);border-bottom:1.6px solid var(--gold);transform:translateY(-2px) rotate(45deg);transition:transform .25s ease;flex:0 0 auto}
+.fold:hover{color:var(--gold)}
+.fold:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.folded .fold::after{transform:translateY(1px) rotate(-45deg)}
+.fsec .fsum{display:none}
+.fsec.folded{padding-bottom:18px}
+.fsec.folded>:not(.glh):not(.fsum){display:none!important}
+.fsec.folded .glh{margin-bottom:10px}
+.fsec.folded .gd{display:none}
+.fsec.folded .fsum{display:flex;flex-wrap:wrap;gap:8px;animation:fsin .3s ease}
+@keyframes fsin{from{opacity:0;transform:translateY(-3px)}to{opacity:1;transform:none}}
+.fi{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;border:1px solid var(--line);font-size:12px;white-space:nowrap;
+  background:linear-gradient(180deg,var(--panel),color-mix(in srgb,var(--panel) 70%,var(--bg)));box-shadow:inset 0 1px 0 color-mix(in srgb,var(--gold) 10%,transparent)}
+.fi .fl{display:inline-flex;align-items:center;gap:6px;color:var(--mute);letter-spacing:.03em}
+.fi b{font:600 14px var(--num);font-variant-numeric:var(--numv);color:var(--text)}
+.fi b .up{color:var(--up)}.fi b .down{color:var(--down)}
+.fi.tot{border-color:color-mix(in srgb,var(--gold) 45%,var(--line))}.fi.tot .fl{color:var(--gold);font-weight:600}
+.fi.warn{color:var(--down);border-color:color-mix(in srgb,var(--down) 40%,var(--line))}
+.fi .mute{color:var(--mute);font:500 12px var(--sans)}
+.mki{--cs:var(--cc);padding:5px 13px 5px 6px;border-color:color-mix(in srgb,var(--cc) 28%,var(--line));
+  background:radial-gradient(120% 140% at 100% 0%,color-mix(in srgb,var(--cc) 12%,transparent),transparent 65%),linear-gradient(180deg,var(--panel),color-mix(in srgb,var(--panel) 70%,var(--bg)))}
+:root[data-theme="light"] .mki{--cs:color-mix(in srgb,var(--cc) 62%,#000)}
+.mki .mtg{flex:0 0 24px;width:24px;height:24px;font-size:12px}
+.mki .fl{font:600 10.5px var(--sans);letter-spacing:.16em;color:var(--mute)}
+.mkc{font:600 11px var(--sans)}.mkc.up{color:var(--up)}.mkc.down{color:var(--down)}
+.mksp{width:54px;height:20px;overflow:visible}
+.mksp path{fill:none;stroke:var(--cs);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--cc) 50%,transparent))}
+@media (max-width:640px){
+  .fsec.folded .fsum{gap:6px}
+  .fi{padding:6px 11px;gap:6px}.fi b{font-size:13px}
+  #mkt.folded .fsum,#gch.folded .fsum{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #mkt.folded .fi,#gch.folded .fi{justify-content:space-between;border-radius:10px}
+  #mkt.folded .fi.rat,#mkt.folded .fi.warn,#gch.folded .fi.tot{grid-column:1/-1}
+  .mksum{flex-direction:column}.mki{border-radius:12px}.mki b{margin-left:auto}.mksp{width:64px}
+}
+@media (prefers-reduced-motion:reduce){.fsec.folded .fsum{animation:none}.fold::after{transition:none}}

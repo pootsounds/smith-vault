@@ -28,14 +28,15 @@
     <div class="mix" id="mix"></div>
     <div class="legend" id="legend"></div>
   </section>
-  <section class="mkt" aria-label="Spot prices">
-    <div class="glh"><h2>Spot prices</h2><small>Per troy ounce. Tap a price to type your own.</small></div>
+  <section class="mkt fsec" id="mkt" aria-label="Spot prices">
+    <div class="glh"><h2><button type="button" class="fold" data-fold="spot" aria-expanded="true">Spot prices</button></h2><small class="gd">Per troy ounce. Tap a price to type your own.</small></div>
+    <div class="fsum" id="spotSum"></div>
     <div class="spot" id="spot"></div>
     <p class="spstat" id="spstat" role="status"></p>
     <div class="gsr" id="gsr" hidden></div>
   </section>
-  <section class="cmk" id="cmk" aria-label="Crypto markets" hidden></section>
-  <section class="gch" id="gch"></section>
+  <section class="cmk fsec" id="cmk" aria-label="Crypto markets" hidden></section>
+  <section class="gch fsec" id="gch" aria-label="Gain or loss by type"></section>
   <div class="hold"><h2>Holdings</h2><div class="acts" id="acts"></div></div>
   <div class="tabs" id="tabs" role="group" aria-label="Show"></div>
   <div class="finder"><input id="q" type="search" placeholder="Search name, year, mint, grade, dealer" aria-label="Search your vault" autocomplete="off"><select id="sort" aria-label="Sort"><option value="value">Highest value</option><option value="gain">Biggest gain</option><option value="loss">Biggest loss</option><option value="name">Name, A to Z</option><option value="recent">Recently added</option></select></div>

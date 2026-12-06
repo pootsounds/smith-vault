@@ -207,6 +207,24 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('server refuses bad market choices', bad === 'refused,refused,refused', bad);
     await p.click('#menuBtn'); await p.click('#dataBtn'); await p.waitForSelector('#cryui .chips');
     await p.click('#dclose');
+    // folding: each section above the holdings folds to a condensed line of its main numbers
+    await p.waitForSelector('#cmk .mt[data-mk]');
+    for (const k of ['spot', 'cmk', 'gch']) await p.click(`[data-fold="${k}"]`);
+    await p.waitForTimeout(600);
+    ok('folded sections hide their full view', !(await p.isVisible('#spot')) && !(await p.isVisible('#cmk .mts')) && !(await p.isVisible('#gch .glr')));
+    ok('folded spot shows every metal price', (await p.locator('#mkt .fsum .fi').count()) >= 4 && /Gold/.test(await p.textContent('#mkt .fsum')) && await p.isVisible('#mkt .fsum'));
+    ok('folded crypto shows each coin with price and change', (await p.locator('#cmk .fsum .mki').count()) === 3 && /%/.test(await p.textContent('#cmk .fsum')) && (await p.locator('#cmk .fsum .mksp').count()) === 3);
+    ok('folded gain or loss shows the total', /Total vault/.test(await p.textContent('#gch .fsum')) && await p.isVisible('#gch .fsum'));
+    ok('fold buttons say they are folded', (await p.getAttribute('[data-fold="spot"]', 'aria-expanded')) === 'false');
+    const stF = await (await ctx.request.get(base + '/api/state')).json();
+    ok('folded sections are saved on the server', JSON.stringify(stF.settings.fold) === '["spot","cmk","gch"]', JSON.stringify(stF.settings.fold));
+    const pf = await open(ctx);
+    ok('another page opens with the same sections folded', await pf.$eval('#mkt', e => e.classList.contains('folded')) && !(await pf.isVisible('#spot')));
+    await pf.close();
+    for (const k of ['spot', 'cmk', 'gch']) await p.click(`[data-fold="${k}"]`);
+    await p.waitForTimeout(600);
+    ok('unfolding brings the full sections back', await p.isVisible('#spot') && await p.isVisible('#cmk .mts') && !(await p.isVisible('#mkt .fsum')));
+    ok('unfolding is saved too', JSON.stringify((await (await ctx.request.get(base + '/api/state')).json()).settings.fold) === '[]');
     const cw = stC.items.find(i => i.kind === 'crypto');
     ok('crypto wallet saved with its account key', cw && cw.coin === 'btc' && cw.addrs.length === 1 && cw.addrs[0] === ZP && cw.cost === 15000, JSON.stringify(cw));
     ok('crypto card is listed', /Ledger Bitcoin/.test(await p.textContent('#cry')) && /whole account/.test(await p.textContent('#cry')));

@@ -111,11 +111,20 @@ def owner_name():
     return db.get_setting("owner_name", "") or "Smith"
 
 
+FOLDS = ("spot", "cmk", "gch")     # main-page sections that can be folded to a one-line summary
+
+
+def fold():
+    """Folded sections, or None when nobody has folded or opened one yet (the page then keeps its own copy)."""
+    f = db.get_json("fold", None)
+    return [k for k in FOLDS if k in f] if isinstance(f, list) else None
+
+
 def settings_info():
     return {"images_policy": numista.images_policy(), "numista": numista.status(), "owner_name": owner_name(),
             "look": db.get_json("look", None), "crypto_sec": crypto.every(), "crypto_src": crypto.source(),
             "crypto_ts": crypto.last_ts(), "crypto_watch": market.watch(), "crypto_range": market.rng(),
-            "market_coins": [[k, v[0], v[1]] for k, v in market.COINS.items()]}
+            "fold": fold(), "market_coins": [[k, v[0], v[1]] for k, v in market.COINS.items()]}
 
 
 def api_state(h, q, body):
@@ -279,6 +288,14 @@ def api_settings_put(h, q, body):
             raise ValueError("Pick one of the listed time spans.")
         with db.conn() as c:
             c.execute("insert or replace into settings values ('crypto_range',?)", (d["crypto_range"],))
+            db.bump(c)
+    if "fold" in d:
+        f = d["fold"]
+        if not isinstance(f, list) or len(f) > len(FOLDS) or any(not isinstance(k, str) or k not in FOLDS for k in f) \
+                or len(set(f)) != len(f):
+            raise ValueError("Bad request.")
+        with db.conn() as c:
+            c.execute("insert or replace into settings values ('fold',?)", (json.dumps([k for k in FOLDS if k in f]),))
             db.bump(c)
     if "look" in d:
         lk = json.dumps(sanitize.look(d["look"]), separators=(",", ":"))
