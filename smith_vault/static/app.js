@@ -23,7 +23,7 @@ function quietPM(root){(root||document).querySelectorAll('input:not([id^="au"]):
   i.setAttribute('data-bwignore','true');i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','true');i.setAttribute('data-form-type','other');if(!i.hasAttribute('autocomplete'))i.setAttribute('autocomplete','off')})}
 quietPM();
 /* Keep password boxes out of the page unless one is on screen, so password managers do not mistake the page for a login form. */
-const clearBoxes=()=>['spui','numui','updui','authui','lockui'].forEach(id=>{$(id).innerHTML=''});
+const clearBoxes=()=>['spui','numui','cryui','updui','authui','lockui'].forEach(id=>{$(id).innerHTML=''});
 $('ddlg').addEventListener('close',clearBoxes);
 /* server connection */
 const SRCN={goldapicom:'gold-api.com',metalcharts:'MetalCharts',metalpriceapi:'MetalpriceAPI',goldapi:'GoldAPI',custom:'your custom source'};
@@ -715,7 +715,7 @@ function refreshApp(){const b=$('refreshBtn');if(b.disabled)return;b.disabled=tr
 function reloadApp(){const go=()=>location.reload();if(navigator.serviceWorker)navigator.serviceWorker.getRegistration().then(r=>r?r.update():0).then(go,go);else go()}
 function drawData(){
   $('ownName').value=settings.owner_name||'';$('ownmsg').textContent='';
-  drawSpot();drawNum();drawUpd();drawAuth();quietPM($('ddlg'));
+  drawSpot();drawNum();drawCry();drawUpd();drawAuth();quietPM($('ddlg'));
   $('lockui').innerHTML=(pinHash
     ?`<p class="ld" style="color:var(--text)">App lock is on.</p><div class="picbtns"><button type="button" class="pbtn" data-pin="now">Lock now</button><button type="button" class="pbtn" data-pin="off">Turn off lock</button></div><label>Change PIN (4 to 8 digits)<input id="pinNew" type="password" inputmode="numeric" autocomplete="off"></label><div class="picbtns" style="margin-top:10px"><button type="button" class="pbtn" data-pin="set">Change PIN</button></div>`
     :`<label>New PIN (4 to 8 digits)<input id="pinNew" type="password" inputmode="numeric" autocomplete="off"></label><div class="picbtns" style="margin-top:10px"><button type="button" class="pbtn gold" data-pin="set">Turn on lock</button></div>`)+`<p class="ld" id="pinmsg" role="status" style="margin-top:8px"></p>`;
@@ -954,15 +954,17 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 
 
 /* ---- crypto on a hardware wallet (such as a Ledger). Only public addresses or the account's xpub are entered; the server looks up
-   the balance on the blockchain and the price from CoinGecko every 30 minutes, or at the pace chosen in the form (settings.crypto_sec). Counted in the vault total under Crypto, like private stock. ---- */
+   the balance on the blockchain and the price from the source picked in the menu (settings.crypto_src: CoinGecko, Coinbase, Kraken or Bitstamp) every 30 minutes,
+   or at the pace picked when adding the first wallet or later in the menu (settings.crypto_sec). Counted in the vault total under Crypto, like private stock. ---- */
 const CN={btc:['Bitcoin','BTC',/^(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/],ltc:['Litecoin','LTC',/^(ltc1[02-9ac-hj-np-z]{11,71}|[LM3][1-9A-HJ-NP-Za-km-z]{25,34})$/]};
 const XKEY=/^(xpub|ypub|zpub|Ltub|Mtub)[1-9A-HJ-NP-Za-km-z]{100,112}$/;
 const camt=i=>{const c=i.cbal||{};return c.amt!=null?(+c.amt).toLocaleString('en-US',{maximumFractionDigits:8})+' '+(CN[i.coin]||['',''])[1]:'balance not checked yet'};
 const cbusy=new Set();let cid=0;
+const CSRCN={coingecko:'CoinGecko',coinbase:'Coinbase',kraken:'Kraken',bitstamp:'Bitstamp'};
 function cryptoCard(i){
   const c=i.cbal||{},v=val(i),d=v-(+i.cost||0),url=i.img||ph(i),n=(i.addrs||[]).length,xk=(i.addrs||[]).some(a=>XKEY.test(a));
   const when=cbusy.has(i.id)?'Checking now…':c.ts?'Checked '+ago(Math.max(0,Math.round((Date.now()/1000-c.ts)/60))):'Waiting for the first check';
-  return `<article class="card stkcard crycard" data-cy="${i.id}" style="--c:var(--crypto)"><div class="art${arCls([i],url)}" style="--img:url('${url}')${arSt([i],url)}"></div><h3><button type="button" class="open" data-cy="${i.id}">${esc(i.name)}</button></h3><p>${esc(camt(i))}${c.usd?' at '+usd2(+c.usd):''}</p><p>${when} · ${xk?'whole account':n+(n===1?' address':' addresses')}</p>${c.msg?`<p class="old">${esc(c.msg)}</p>`:''}<div class="row"><b>${usd2(v)}</b></div><div class="foot"><button type="button" class="lk kup" data-cr="${i.id}">Check now</button><span class="gain ${d>=0?'g':'l'}" aria-label="${d>=0?'Gain':'Loss'} since purchase">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div></article>`;
+  return `<article class="card stkcard crycard" data-cy="${i.id}" style="--c:var(--crypto)"><div class="art${arCls([i],url)}" style="--img:url('${url}')${arSt([i],url)}"></div><h3><button type="button" class="open" data-cy="${i.id}">${esc(i.name)}</button></h3><p>${esc(camt(i))}${c.usd?' at '+usd2(+c.usd)+(c.psrc&&CSRCN[c.psrc]?' ('+CSRCN[c.psrc]+')':''):''}</p><p>${when} · ${xk?'whole account':n+(n===1?' address':' addresses')}</p>${c.msg?`<p class="old">${esc(c.msg)}</p>`:''}<div class="row"><b>${usd2(v)}</b></div><div class="foot"><button type="button" class="lk kup" data-cr="${i.id}">Check now</button><span class="gain ${d>=0?'g':'l'}" aria-label="${d>=0?'Gain':'Loss'} since purchase">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div></article>`;
 }
 function renderCrypto(){
   if(tab!=='all'&&tab!=='crypto'){$('cry').innerHTML='';return}
@@ -983,7 +985,7 @@ function openCrypto(id){
   $('ctitle').textContent=i?'Edit crypto':'Add crypto';$('cmsg').textContent='';$('cdel').hidden=!i;
   $('cname').value=i?i.name:'';$('ccoin').value=i?i.coin:'btc';$('caddrs').value=i?(i.addrs||[]).join('\n'):'';
   $('ccost').value=i?(i.cost||0):0;$('cdate').value=i?(i.date||''):'';$('cnotes').value=i?(i.notes||''):'';
-  $('cevery').value=String(settings.crypto_sec||1800);
+  $('cevery').value=String(settings.crypto_sec||1800);$('ceveryLab').hidden=$('ceveryNote').hidden=!!i;   // pace is picked when adding; later in the menu
   const per=i&&i.cbal&&i.cbal.per||[];
   $('cper').innerHTML=per.length?'Last check<table>'+per.map(x=>`<tr><td>${esc(x.e.length>24?x.e.slice(0,10)+'…'+x.e.slice(-8):x.e)}${x.n!=null?' · '+x.n+' used address'+(x.n===1?'':'es'):''}</td><td>${(+x.b).toLocaleString('en-US',{maximumFractionDigits:8})}</td></tr>`).join('')+'</table>':'';
   $('cdlg').showModal();$(i?'caddrs':'cname').focus();
@@ -1003,9 +1005,35 @@ function saveCrypto(){
   else{id=Date.now();while(items.some(x=>x.id===id))id++;items.push(Object.assign({id,added:Date.now(),kind:'crypto',qty:1,dealer:'',cert:'',loc:''},f))}
   save();render();$('cdlg').close();
   const ev=+$('cevery').value;
-  if(ev!==(settings.crypto_sec||1800))api('PUT','/api/settings',{crypto_sec:ev}).then(r=>{settings=r}).catch(()=>{});
+  if(!ex&&ev!==(settings.crypto_sec||1800))api('PUT','/api/settings',{crypto_sec:ev}).then(r=>{settings=r}).catch(()=>{});
   if(!ex||!ex.cbal)checkCrypto(id);
 }
+/* menu section: price source and how often every wallet is checked (settings crypto_src, crypto_sec), saved on the server at once */
+const CSRC=[['coingecko','CoinGecko','Average across many exchanges'],['coinbase','Coinbase','Coinbase spot price'],['kraken','Kraken','Last trade on Kraken'],['bitstamp','Bitstamp','Last trade on Bitstamp']];
+const CEV=[[30,'30 seconds'],[60,'1 minute'],[120,'2 minutes'],[300,'5 minutes'],[900,'15 minutes'],[1800,'30 minutes'],[3600,'1 hour']];
+function drawCry(msg,bad){
+  const src=settings.crypto_src||'coingecko',sec=settings.crypto_sec||1800,ts=settings.crypto_ts,has=cryptos().length;
+  $('cryui').innerHTML=`<h4 class="ls">Price source</h4><div class="chips">${CSRC.map(x=>`<button type="button" data-csrc="${x[0]}" aria-pressed="${x[0]===src}" style="background:var(--panel);color:var(--text)"><b>${x[1]}</b><small>${x[2]}</small></button>`).join('')}</div>`
+    +`<h4 class="ls">How often</h4><div class="spform"><label>Check all crypto wallets every<select id="cryEvery">${CEV.map(x=>`<option value="${x[0]}"${x[0]===sec?' selected':''}>${x[1]}</option>`).join('')}</select></label><p class="use">30 seconds is the fastest. A slower pace is easier on the free lookup services, especially for a wallet entered with its account key (xpub).</p></div>`
+    +`<div class="picbtns" style="margin-top:12px"><button type="button" class="pbtn gold" data-crynow="1"${has?'':' disabled'}>Check all wallets now</button></div>`
+    +`<p class="ld" style="margin-top:8px">${has?(ts?'Last checked '+new Date(ts*1000).toLocaleString('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+'.':'Not checked yet.'):'No crypto wallets yet. Use Add crypto on the main page.'}</p><p class="ld ${bad?'errmsg':'okmsg'}" id="crymsg" role="status" style="margin-top:8px">${msg?esc(msg):''}</p>`;
+}
+async function crySet(body,said){
+  try{settings=await api('PUT','/api/settings',body);drawCry(said)}catch(e){drawCry(e.message,true)}
+}
+async function cryNow(){
+  drawCry('Checking…');cryptos().forEach(i=>cbusy.add(i.id));renderCrypto();
+  let r=null,err='';try{await pending;r=await api('POST','/api/crypto/refresh',{})}catch(e){err=e.message}
+  cryptos().forEach(i=>cbusy.delete(i.id));
+  try{applyState(await api('GET','/api/state'))}catch(e){}
+  render();
+  drawCry(err||('Checked '+r.updated+' wallet'+(r.updated===1?'':'s')+(r.failed?', '+r.failed+' failed':'')+'.'+(r.msg?' '+r.msg:'')),!!(err||r.failed||r.msg));
+}
+document.addEventListener('change',e=>{if(e.target.id==='cryEvery')crySet({crypto_sec:+e.target.value},'Saved. The next check follows the new pace.')});
+document.addEventListener('click',e=>{const t=e.target;
+  const s=t.closest&&t.closest('[data-csrc]');if(s&&s.dataset.csrc!==(settings.crypto_src||'coingecko'))crySet({crypto_src:s.dataset.csrc},'Saved. Prices come from '+CSRC.find(x=>x[0]===s.dataset.csrc)[1]+' from the next check. Use Check all wallets now to update right away.');
+  if(t.closest&&t.closest('[data-crynow]'))cryNow();
+});
 document.addEventListener('click',e=>{const t=e.target;
   if(t.id==='cadd')openCrypto(0);
   const u=t.closest&&t.closest('[data-cr]');if(u){checkCrypto(u.dataset.cr);return}

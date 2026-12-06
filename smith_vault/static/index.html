@@ -118,8 +118,8 @@
     <label>Date bought <input id="cdate" type="date"></label>
   </div>
   <label>Notes <input id="cnotes" autocomplete="off"></label>
-  <label>Check all crypto wallets every <select id="cevery"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="900">15 minutes</option><option value="1800">30 minutes</option><option value="3600">1 hour</option></select></label>
-  <p class="note" style="margin:6px 0 0">Applies to every wallet, balance and price together. A slower pace is easier on the free lookup services.</p>
+  <label id="ceveryLab">Check all crypto wallets every <select id="cevery"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="900">15 minutes</option><option value="1800">30 minutes</option><option value="3600">1 hour</option></select></label>
+  <p class="note" id="ceveryNote" style="margin:6px 0 0">Applies to every wallet, balance and price together. A slower pace is easier on the free lookup services. You can change this and the price source later in the menu, under Crypto.</p>
   <div id="cper" class="note"></div>
   <p class="note errmsg" id="cmsg" role="status" style="margin:8px 0 0"></p>
   <div class="actions"><button id="cdel" type="button" class="danger" hidden>Remove</button><button id="ccancel" type="button">Cancel</button><button id="cgo" type="button" class="go">Save</button></div>
@@ -144,6 +144,7 @@
   <section class="sec"><h3 class="lh">Your name</h3><p class="ld">Shown in the logo and on the lock screen, as your last name followed by “Vault &amp; Co. Ledger”. Leave it empty to use Smith.</p><label>Last name<input id="ownName" maxlength="20" autocomplete="off"></label><div class="picbtns" style="margin-top:10px"><button type="button" class="pbtn gold" data-ownsave="1">Save name</button></div><p class="ld" id="ownmsg" role="status" style="margin-top:8px"></p></section>
   <section class="sec"><h3 class="lh">Spot price source</h3><p class="ld">Where live metal prices come from. Pick one and paste its key once. The key stays on your server and is never shown again. The budget keeps the app under your plan's monthly limit.</p><div id="spui"></div></section>
   <section class="sec"><h3 class="lh">Numista</h3><p class="ld">Looks up coin details and pictures. Pictures keep their credit and license on the card.</p><div id="numui"></div></section>
+  <section class="sec"><h3 class="lh">Crypto</h3><p class="ld">Where crypto prices come from and how often every wallet is checked. Each check updates the balance and the price together. All sources are free and need no key.</p><div id="cryui"></div></section>
   <section class="sec"><h3 class="lh">Export</h3><p class="ld">The spreadsheet lists everything you hold and have sold, for your records or an insurer. The full backup also keeps your settings, grade prices, and pictures.</p>
     <div class="picbtns"><button type="button" class="pbtn" data-export="csv">Spreadsheet (CSV)</button><button type="button" class="pbtn" data-export="json">Full backup (JSON)</button></div><p class="ld" id="xmsg" role="status" style="margin-top:8px"></p></section>
   <section class="sec"><h3 class="lh">Restore</h3><p class="ld">Load a full backup file. This replaces everything currently in your vault. The server saves a copy of its database first.</p>

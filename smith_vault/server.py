@@ -113,7 +113,8 @@ def owner_name():
 
 def settings_info():
     return {"images_policy": numista.images_policy(), "numista": numista.status(), "owner_name": owner_name(),
-            "look": db.get_json("look", None), "crypto_sec": crypto.every()}
+            "look": db.get_json("look", None), "crypto_sec": crypto.every(), "crypto_src": crypto.source(),
+            "crypto_ts": crypto.last_ts()}
 
 
 def api_state(h, q, body):
@@ -258,6 +259,12 @@ def api_settings_put(h, q, body):
             raise ValueError("Pick one of the listed times.")
         with db.conn() as c:
             c.execute("insert or replace into settings values ('crypto_sec',?)", (str(int(d["crypto_sec"])),))
+            db.bump(c)
+    if "crypto_src" in d:
+        if not isinstance(d["crypto_src"], str) or d["crypto_src"] not in crypto.SOURCES:
+            raise ValueError("Pick one of the listed price sources.")
+        with db.conn() as c:
+            c.execute("insert or replace into settings values ('crypto_src',?)", (d["crypto_src"],))
             db.bump(c)
     if "look" in d:
         lk = json.dumps(sanitize.look(d["look"]), separators=(",", ":"))

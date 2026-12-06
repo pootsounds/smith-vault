@@ -135,6 +135,71 @@ class Api(unittest.TestCase):
         db.set_setting("crypto_sec", "junk")                                   # a damaged value falls back
         self.assertEqual(crypto.every(), 1800)
 
+    def test_owner_picks_the_price_source(self):
+        st = self.e.req("GET", "/api/state")[1]["settings"]
+        self.assertEqual(st["crypto_src"], "coingecko")
+        rev = self.e.req("GET", "/api/rev")[1]["rev"]
+        s, j, *_ = self.e.req("PUT", "/api/settings", {"crypto_src": "kraken"})
+        self.assertEqual((s, j["crypto_src"]), (200, "kraken"))
+        self.assertGreater(self.e.req("GET", "/api/rev")[1]["rev"], rev)
+        for bad in ("binance", "", 1, None, True, ["kraken"]):
+            self.assertEqual(self.e.req("PUT", "/api/settings", {"crypto_src": bad})[0], 400, bad)
+        self.assertEqual(crypto.source(), "kraken")
+        self.e.req("POST", "/api/sync", {"upsert": [ITEM]})
+        crypto.refresh(lookup=lambda c, a: (0.5, True), price_fn=lambda coins: {"btc": 45000.0})
+        it = [i for i in db.all_items() if i["id"] == ITEM["id"]][0]
+        self.assertEqual((it["cbal"]["usd"], it["cbal"]["psrc"]), (45000.0, "kraken"))
+        db.set_setting("crypto_src", "junk")
+        self.assertEqual(crypto.source(), "coingecko")
+
+
+class Resp:
+    def __init__(self, status, body):
+        self.status, self.body = status, body.encode()
+
+
+class PriceSources(unittest.TestCase):
+    """Answer shapes recorded live from each free service (Dec 2026)."""
+    ANSWERS = {
+        "api.coingecko.com": '{"bitcoin":{"usd":45976.0},"litecoin":{"usd":33.15}}',
+        "api.coinbase.com/v2/prices/BTC": '{"data":{"amount":"45976.005","base":"BTC","currency":"USD"}}',
+        "api.coinbase.com/v2/prices/LTC": '{"data":{"amount":"33.148","base":"LTC","currency":"USD"}}',
+        "api.kraken.com": '{"error":[],"result":{"XLTCZUSD":{"a":["33.17000","11","11.000"],"c":["33.15000","7.25"]},'
+                          '"XXBTZUSD":{"a":["45910.1","1","1.000"],"c":["45903.50000","0.01"]}}}',
+        "bitstamp.net/api/v2/ticker/btcusd": '{"timestamp":"1796566752","last":"45903.58","bid":"45900.00"}',
+        "bitstamp.net/api/v2/ticker/ltcusd": '{"timestamp":"1796566754","last":"33.148","bid":"33.166"}',
+    }
+
+    def setUp(self):
+        from smith_vault import httpc
+        self.httpc, self.orig, self.urls = httpc, httpc.get, []
+
+        def fake(url, params=None, **k):
+            self.urls.append(url)
+            for frag, body in self.ANSWERS.items():
+                if frag in url:
+                    return Resp(200, body)
+            return Resp(404, "{}")
+        httpc.get = fake
+
+    def tearDown(self):
+        self.httpc.get = self.orig
+
+    def test_each_source_reads_its_answer(self):
+        want = {"coingecko": (45976.0, 33.15), "coinbase": (45976.005, 33.148),
+                "kraken": (45903.5, 33.15), "bitstamp": (45903.58, 33.148)}
+        for src, (b, l) in want.items():
+            self.assertEqual(crypto.prices({"btc", "ltc"}, src), {"btc": b, "ltc": l}, src)
+        self.assertEqual(set(crypto.SOURCES), set(want))
+
+    def test_errors_name_the_source(self):
+        self.ANSWERS = {"api.kraken.com": '{"error":["EQuery:Unknown asset pair"]}'}
+        with self.assertRaisesRegex(crypto.CryptoError, "Kraken"):
+            crypto.prices({"btc"}, "kraken")
+        self.ANSWERS = {}
+        with self.assertRaisesRegex(crypto.CryptoError, "Coinbase.*404"):
+            crypto.prices({"btc"}, "coinbase")
+
 
 if __name__ == "__main__":
     unittest.main()

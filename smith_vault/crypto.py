@@ -3,8 +3,8 @@
 Only public information is used: receive addresses, or the account's extended public key
 (xpub / ypub / zpub / Ltub / Mtub) from which every address the account has used, change
 included, is worked out here. Nothing that can spend coins is ever asked for or stored.
-Balances come from mempool.space (Bitcoin) and litecoinspace.org (Litecoin), prices from
-CoinGecko. All three are free and need no key.
+Balances come from mempool.space (Bitcoin) and litecoinspace.org (Litecoin), prices from the
+owner's pick of CoinGecko (default), Coinbase, Kraken or Bitstamp. All are free and need no key.
 """
 import hashlib, hmac, json, re, sys, time
 
@@ -305,24 +305,92 @@ def scan_xkey(coin, s, kind=None, lookup=None):
     return 0.0, 0, kinds[0]
 
 
-def prices(coins):
-    ids = sorted({COINS[c]["gecko"] for c in coins if c in COINS})
-    if not ids:
-        return {}
-    r = httpc.get("https://api.coingecko.com/api/v3/simple/price",
-                  params={"ids": ",".join(ids), "vs_currencies": "usd"}, timeout=20, max_bytes=50_000)
-    if r.status != 200:
-        raise CryptoError("The price service (CoinGecko) answered %s." % r.status)
+# Where the US dollar price per coin comes from (setting crypto_src). All free, no key.
+SOURCES = {
+    "coingecko": {"name": "CoinGecko", "note": "Average across many exchanges"},
+    "coinbase": {"name": "Coinbase", "note": "Coinbase spot price"},
+    "kraken": {"name": "Kraken", "note": "Last trade on Kraken"},
+    "bitstamp": {"name": "Bitstamp", "note": "Last trade on Bitstamp"},
+}
+SOURCE = "coingecko"
+KRAKEN = {"btc": ("XBTUSD", "XXBTZUSD"), "ltc": ("LTCUSD", "XLTCZUSD")}
+
+
+def _num(v):
     try:
-        j = json.loads(r.body)
+        v = float(v) if isinstance(v, str) else v
     except ValueError:
-        raise CryptoError("Unexpected answer from the price service.")
+        return None
+    if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v < 1e8:
+        return float(v)
+    return None
+
+
+def _json(name, r):
+    if r.status != 200:
+        raise CryptoError("The price service (%s) answered %s." % (name, r.status))
+    try:
+        return json.loads(r.body)
+    except ValueError:
+        raise CryptoError("Unexpected answer from the price service (%s)." % name)
+
+
+def _get(url, params=None):
+    return httpc.get(url, params=params, timeout=20, max_bytes=50_000)
+
+
+def _coingecko(coins):
+    j = _json("CoinGecko", _get("https://api.coingecko.com/api/v3/simple/price",
+                                {"ids": ",".join(sorted({COINS[c]["gecko"] for c in coins})), "vs_currencies": "usd"}))
+    return {c: _num((j.get(COINS[c]["gecko"]) or {}).get("usd")) for c in coins}
+
+
+def _coinbase(coins):
     out = {}
     for c in coins:
-        v = (j.get(COINS[c]["gecko"]) or {}).get("usd") if c in COINS else None
-        if isinstance(v, (int, float)) and not isinstance(v, bool) and 0 < v < 1e8:
-            out[c] = float(v)
+        j = _json("Coinbase", _get("https://api.coinbase.com/v2/prices/%s-USD/spot" % COINS[c]["sym"]))
+        out[c] = _num((j.get("data") or {}).get("amount"))
     return out
+
+
+def _kraken(coins):
+    j = _json("Kraken", _get("https://api.kraken.com/0/public/Ticker",
+                             {"pair": ",".join(KRAKEN[c][0] for c in sorted(coins))}))
+    if j.get("error"):
+        raise CryptoError("The price service (Kraken) said: %s" % str(j["error"][0])[:80])
+    res = j.get("result") or {}
+    out = {}
+    for c in coins:
+        t = res.get(KRAKEN[c][1]) or res.get(KRAKEN[c][0]) or {}
+        last = t.get("c")
+        out[c] = _num(last[0]) if isinstance(last, list) and last else None
+    return out
+
+
+def _bitstamp(coins):
+    out = {}
+    for c in coins:
+        j = _json("Bitstamp", _get("https://www.bitstamp.net/api/v2/ticker/%susd/" % c))
+        out[c] = _num(j.get("last"))
+    return out
+
+
+FETCH = {"coingecko": _coingecko, "coinbase": _coinbase, "kraken": _kraken, "bitstamp": _bitstamp}
+
+
+def source():
+    """The owner's chosen price source (one of SOURCES)."""
+    s = db.get_setting("crypto_src", SOURCE)
+    return s if s in SOURCES else SOURCE
+
+
+def prices(coins, src=None):
+    coins = sorted({c for c in coins if c in COINS})
+    if not coins:
+        return {}
+    src = src if src in SOURCES else source()
+    got = FETCH[src](coins)
+    return {c: v for c, v in got.items() if v is not None}
 
 
 def balance(it, lookup=None):
@@ -351,17 +419,17 @@ def refresh(only=None, lookup=None, price_fn=None):
     db.set_setting("crypto_ts", time.time())
     if not items:
         return {"updated": 0, "failed": 0, "msg": ""}
-    msg, px = "", {}
+    msg, px, src = "", {}, source()
     try:
         px = (price_fn or prices)({i["coin"] for i in items})
     except (CryptoError, OSError, ValueError) as e:
-        msg = str(e) if isinstance(e, CryptoError) else "Could not reach the price service."
+        msg = str(e) if isinstance(e, CryptoError) else "Could not reach the price service (%s)." % SOURCES[src]["name"]
     done = failed = 0
     for i in items:
         old = i.get("cbal") or {}
         new = dict(old)
         if i["coin"] in px:
-            new.update(usd=px[i["coin"]], pts=time.time())
+            new.update(usd=px[i["coin"]], pts=time.time(), psrc=src)
         try:
             amt, per, kinds = balance(i, lookup)
             new.update(amt=amt, per=per, kinds=kinds, ts=time.time(), msg=msg)
@@ -384,5 +452,12 @@ def every():
     return n if n in CHOICES else EVERY
 
 
+def last_ts():
+    try:
+        return float(db.get_setting("crypto_ts", 0) or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def due():
-    return time.time() - float(db.get_setting("crypto_ts", 0)) >= every()
+    return time.time() - last_ts() >= every()
