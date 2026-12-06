@@ -113,7 +113,7 @@ def owner_name():
 
 def settings_info():
     return {"images_policy": numista.images_policy(), "numista": numista.status(), "owner_name": owner_name(),
-            "look": db.get_json("look", None)}
+            "look": db.get_json("look", None), "crypto_sec": crypto.every()}
 
 
 def api_state(h, q, body):
@@ -252,6 +252,12 @@ def api_settings_put(h, q, body):
                 c.execute("insert or replace into settings values ('owner_name',?)", (name,))
             else:
                 c.execute("delete from settings where k='owner_name'")
+            db.bump(c)
+    if "crypto_sec" in d:
+        if isinstance(d["crypto_sec"], bool) or d["crypto_sec"] not in crypto.CHOICES:
+            raise ValueError("Pick one of the listed times.")
+        with db.conn() as c:
+            c.execute("insert or replace into settings values ('crypto_sec',?)", (str(int(d["crypto_sec"])),))
             db.bump(c)
     if "look" in d:
         lk = json.dumps(sanitize.look(d["look"]), separators=(",", ":"))
@@ -507,7 +513,7 @@ class Handler(BaseHTTPRequestHandler):
 
 def _background(stop):
     last_gc = 0
-    while not stop.wait(10 if spot.is_live() else 600):
+    while not stop.wait(10):        # cheap checks; a new pace chosen in the app takes effect within seconds
         try:
             if spot.configured() and spot.due():
                 spot.refresh()

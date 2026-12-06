@@ -117,6 +117,24 @@ class Api(unittest.TestCase):
         s, j, *_ = self.e.req("POST", "/api/crypto/refresh", {})     # no crypto items: nothing is looked up
         self.assertEqual((s, j["updated"]), (200, 0))
 
+    def test_owner_picks_how_often_crypto_is_checked(self):
+        import time
+        self.assertEqual(self.e.req("GET", "/api/state")[1]["settings"]["crypto_sec"], 1800)
+        rev = self.e.req("GET", "/api/rev")[1]["rev"]
+        s, j, *_ = self.e.req("PUT", "/api/settings", {"crypto_sec": 30})
+        self.assertEqual((s, j["crypto_sec"]), (200, 30))
+        self.assertGreater(self.e.req("GET", "/api/rev")[1]["rev"], rev)      # other devices follow
+        self.assertEqual(crypto.every(), 30)
+        db.set_setting("crypto_ts", time.time() - 31)
+        self.assertTrue(crypto.due())
+        db.set_setting("crypto_ts", time.time() - 20)
+        self.assertFalse(crypto.due())
+        for bad in (0, 10, 45, 86400, "30", True, None):
+            self.assertEqual(self.e.req("PUT", "/api/settings", {"crypto_sec": bad})[0], 400, bad)
+        self.assertEqual(crypto.every(), 30)
+        db.set_setting("crypto_sec", "junk")                                   # a damaged value falls back
+        self.assertEqual(crypto.every(), 1800)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -954,7 +954,7 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 
 
 /* ---- crypto on a hardware wallet (such as a Ledger). Only public addresses or the account's xpub are entered; the server looks up
-   the balance on the blockchain and the price from CoinGecko every 30 minutes. Counted in the vault total under Crypto, like private stock. ---- */
+   the balance on the blockchain and the price from CoinGecko every 30 minutes, or at the pace chosen in the form (settings.crypto_sec). Counted in the vault total under Crypto, like private stock. ---- */
 const CN={btc:['Bitcoin','BTC',/^(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/],ltc:['Litecoin','LTC',/^(ltc1[02-9ac-hj-np-z]{11,71}|[LM3][1-9A-HJ-NP-Za-km-z]{25,34})$/]};
 const XKEY=/^(xpub|ypub|zpub|Ltub|Mtub)[1-9A-HJ-NP-Za-km-z]{100,112}$/;
 const camt=i=>{const c=i.cbal||{};return c.amt!=null?(+c.amt).toLocaleString('en-US',{maximumFractionDigits:8})+' '+(CN[i.coin]||['',''])[1]:'balance not checked yet'};
@@ -983,6 +983,7 @@ function openCrypto(id){
   $('ctitle').textContent=i?'Edit crypto':'Add crypto';$('cmsg').textContent='';$('cdel').hidden=!i;
   $('cname').value=i?i.name:'';$('ccoin').value=i?i.coin:'btc';$('caddrs').value=i?(i.addrs||[]).join('\n'):'';
   $('ccost').value=i?(i.cost||0):0;$('cdate').value=i?(i.date||''):'';$('cnotes').value=i?(i.notes||''):'';
+  $('cevery').value=String(settings.crypto_sec||1800);
   const per=i&&i.cbal&&i.cbal.per||[];
   $('cper').innerHTML=per.length?'Last check<table>'+per.map(x=>`<tr><td>${esc(x.e.length>24?x.e.slice(0,10)+'…'+x.e.slice(-8):x.e)}${x.n!=null?' · '+x.n+' used address'+(x.n===1?'':'es'):''}</td><td>${(+x.b).toLocaleString('en-US',{maximumFractionDigits:8})}</td></tr>`).join('')+'</table>':'';
   $('cdlg').showModal();$(i?'caddrs':'cname').focus();
@@ -1001,6 +1002,8 @@ function saveCrypto(){
   if(ex){if(ex.coin!==f.coin||JSON.stringify(ex.addrs)!==JSON.stringify(f.addrs))delete ex.cbal;Object.assign(ex,f)}
   else{id=Date.now();while(items.some(x=>x.id===id))id++;items.push(Object.assign({id,added:Date.now(),kind:'crypto',qty:1,dealer:'',cert:'',loc:''},f))}
   save();render();$('cdlg').close();
+  const ev=+$('cevery').value;
+  if(ev!==(settings.crypto_sec||1800))api('PUT','/api/settings',{crypto_sec:ev}).then(r=>{settings=r}).catch(()=>{});
   if(!ex||!ex.cbal)checkCrypto(id);
 }
 document.addEventListener('click',e=>{const t=e.target;

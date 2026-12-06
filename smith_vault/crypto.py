@@ -23,7 +23,8 @@ XKEY_RE = re.compile(r"^(?:xpub|ypub|zpub|Ltub|Mtub)[1-9A-HJ-NP-Za-km-z]{100,112
 XVER = {0x0488B21E: None, 0x049D7CB2: "p2sh", 0x04B24746: "p2wpkh", 0x019DA462: None, 0x01B26EF6: "p2sh"}
 TYPES = ("p2wpkh", "p2sh", "p2pkh")      # Ledger Live's default first
 GAP, MAX_ADDR, MAX_ENTRIES = 20, 400, 20
-EVERY = 1800                             # balances and prices refreshed every 30 minutes
+EVERY = 1800                             # balances and prices refreshed every 30 minutes unless the owner picks
+CHOICES = (30, 60, 120, 300, 900, 1800, 3600)   # another pace (setting crypto_sec); 30 seconds at the fastest
 PAUSE = 0.12                             # be polite to the free services
 
 
@@ -370,8 +371,18 @@ def refresh(only=None, lookup=None, price_fn=None):
             failed += 1
             print("crypto balance:", e, file=sys.stderr)
         db.update_item(i["id"], lambda it, n=new, a=i.get("addrs"): it.__setitem__("cbal", n) if it.get("addrs") == a else None)
+    db.set_setting("crypto_ts", time.time())      # the next check counts from when this one finished
     return {"updated": done, "failed": failed, "msg": msg}
 
 
+def every():
+    """Seconds between automatic checks, as chosen by the owner (one of CHOICES)."""
+    try:
+        n = int(float(db.get_setting("crypto_sec", EVERY)))
+    except (TypeError, ValueError):
+        n = EVERY
+    return n if n in CHOICES else EVERY
+
+
 def due():
-    return time.time() - float(db.get_setting("crypto_ts", 0)) >= EVERY
+    return time.time() - float(db.get_setting("crypto_ts", 0)) >= every()

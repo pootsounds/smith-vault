@@ -42,7 +42,7 @@
   <section class="stk" id="stk" aria-label="Private stock"></section>
   <section class="stk" id="cry" aria-label="Crypto"></section>
   <div class="sold" id="sold"></div>
-  <p class="note">Bullion is valued at the spot prices above. A coin is worth the higher of your own grade price or its silver melt value. Paper currency is worth the value you enter. Private stock is worth your shares times the price you enter. Crypto is worth the balance on the blockchain times the CoinGecko price, both checked every 30 minutes. Your vault is stored on your own server.</p>
+  <p class="note">Bullion is valued at the spot prices above. A coin is worth the higher of your own grade price or its silver melt value. Paper currency is worth the value you enter. Private stock is worth your shares times the price you enter. Crypto is worth the balance on the blockchain times the CoinGecko price, both checked every 30 minutes unless you pick a different pace in the crypto form. Your vault is stored on your own server.</p>
 </div>
 
 <dialog id="ldlg" class="wide">
@@ -118,6 +118,8 @@
     <label>Date bought <input id="cdate" type="date"></label>
   </div>
   <label>Notes <input id="cnotes" autocomplete="off"></label>
+  <label>Check all crypto wallets every <select id="cevery"><option value="30">30 seconds</option><option value="60">1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="900">15 minutes</option><option value="1800">30 minutes</option><option value="3600">1 hour</option></select></label>
+  <p class="note" style="margin:6px 0 0">Applies to every wallet, balance and price together. A slower pace is easier on the free lookup services.</p>
   <div id="cper" class="note"></div>
   <p class="note errmsg" id="cmsg" role="status" style="margin:8px 0 0"></p>
   <div class="actions"><button id="cdel" type="button" class="danger" hidden>Remove</button><button id="ccancel" type="button">Cancel</button><button id="cgo" type="button" class="go">Save</button></div>

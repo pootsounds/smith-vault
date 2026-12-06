@@ -149,8 +149,12 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('a private key is refused', /private key/.test(await p.textContent('#cmsg')) && await p.$eval('#cdlg', d => d.open));
     await p.fill('#caddrs', 'ltc1q8xfwxnp8a8yx8ahtlqw7ctajllvac0artfu7vw'); await p.click('#cgo');
     ok('an address for the wrong coin is refused', /Bitcoin address/.test(await p.textContent('#cmsg')));
+    ok('crypto form shows the 30 minute pace by default', await p.$eval('#cevery', s => s.value) === '1800');
+    await p.selectOption('#cevery', '30');
     await p.fill('#caddrs', ZP + '\n'); await p.fill('#ccost', '15000'); await p.click('#cgo'); await p.waitForTimeout(600);
     const stC = await (await ctx.request.get(base + '/api/state')).json();
+    ok('crypto check pace is saved on the server', stC.settings.crypto_sec === 30, JSON.stringify(stC.settings.crypto_sec));
+    await p.click('button.open[data-cy]'); ok('crypto form remembers the pace', await p.$eval('#cevery', s => s.value) === '30'); await p.click('#ccancel');
     const cw = stC.items.find(i => i.kind === 'crypto');
     ok('crypto wallet saved with its account key', cw && cw.coin === 'btc' && cw.addrs.length === 1 && cw.addrs[0] === ZP && cw.cost === 15000, JSON.stringify(cw));
     ok('crypto card is listed', /Ledger Bitcoin/.test(await p.textContent('#cry')) && /whole account/.test(await p.textContent('#cry')));
