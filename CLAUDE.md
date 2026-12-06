@@ -47,6 +47,8 @@ tests/                   unittest suite + e2e.js (real browser against the real 
 Data flow: the browser keeps `items` in memory; `save()` sends only the changes to `POST /api/sync`; other devices pick them up
 through `GET /api/rev` polling. `nimg` on an item (Numista picture, credit, license, and picture width/height `w`/`h`) is owned by the server. Any real picture (Numista or your own) gets a wide frame with its own proportions when it is at least 1.12 times wider, or 1.12 times taller, than square (sizes come from `nimg.w`/`h` or are measured in the browser); the drawn placeholder uses the name (bar, ingot, brick).
 
+Folding (1.8.0): the sections between the totals and Holdings (Spot prices, Crypto markets, Gain or loss by type) fold by tapping their title. A folded section still shows its main numbers as a condensed row (`.fsum`): spot prices and the gold/silver ratio, each watched coin with price, percent and a small line, each type's gain or loss plus the vault total. Which sections are folded is the server setting `fold` (list from `server.FOLDS`, None until the first choice), so every device follows. A new section added in that band needs an entry in `FOLDS`, in `FOLDSEC` in app.js, and its own condensed summary.
+
 ## Versions
 
 The version number is in the `VERSION` file (the app shows it with the git hash). 1.0.0 (commit `5468d1a`) is the defined starting point; it has no git tag (this sandbox cannot push tags or create releases, and the owner chose to leave it). For a later release, change `VERSION` and commit.
