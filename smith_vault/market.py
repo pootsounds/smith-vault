@@ -34,8 +34,13 @@ RANGES = {
     "30d": (30 * 86400, 1800, 30, 21600, 240),
     "90d": (90 * 86400, 3600, 90, 86400, 1440),
     "1y": (365 * 86400, 3600, 365, 86400, 1440),
+    "5y": (1826 * 86400, 6 * 3600, 1826, 86400, 10080),   # Coinbase daily in 7 answers, Kraken weekly
 }
 RANGE = "7d"
+# CoinGecko's keyless tier only answers up to 365 days back (error 10012, checked Dec 2026), so for longer spans
+# the line comes from Kraken's weekly candles and the page says so.
+GECKO_MAX_DAYS = 365
+BITSTAMP_STEPS = (60, 180, 300, 900, 1800, 3600, 7200, 14400, 21600, 43200, 86400, 259200)
 POINTS = 160                           # the line is thinned to about this many points
 
 _cache = {}                            # (src, coin, range) -> {"pts": [...], "ts": when fetched}
@@ -68,6 +73,8 @@ def _pairs(rows):
 
 
 def _coingecko(coin, rng, now):
+    if RANGES[rng][2] > GECKO_MAX_DAYS:
+        return _kraken(coin, rng, now)
     j = _get("https://api.coingecko.com/api/v3/coins/%s/market_chart" % COINS[coin][2],
              {"vs_currency": "usd", "days": RANGES[rng][2]}, "CoinGecko")
     rows = j.get("prices") if isinstance(j, dict) else None
@@ -103,7 +110,8 @@ def _kraken(coin, rng, now):
 
 
 def _bitstamp(coin, rng, now):
-    span, step = RANGES[rng][0], RANGES[rng][3]
+    span = RANGES[rng][0]                            # at most 1000 candles an answer: widen the step to fit
+    step = next((s for s in BITSTAMP_STEPS if s >= RANGES[rng][3] and span // s < 1000), BITSTAMP_STEPS[-1])
     j = _get("https://www.bitstamp.net/api/v2/ohlc/%s/" % COINS[coin][5],
              {"step": step, "limit": min(1000, span // step + 1)}, "Bitstamp")
     rows = ((j.get("data") or {}).get("ohlc") if isinstance(j, dict) else None) or []
@@ -177,4 +185,7 @@ def market(fetch=None, now=None):
             time.sleep(1.0)                             # CoinGecko's keyless limit is tight
         s = series(c, r, src, fetch, now)
         coins.append({"coin": c, "name": COINS[c][0], "sym": COINS[c][1], **s})
-    return {"src": src, "src_name": crypto.SOURCES[src]["name"], "range": r, "coins": coins}
+    note = ""
+    if src == "coingecko" and RANGES[r][2] > GECKO_MAX_DAYS:
+        note = "CoinGecko's free prices only go back a year, so this longer line comes from Kraken."
+    return {"src": src, "src_name": crypto.SOURCES[src]["name"], "range": r, "coins": coins, "note": note}

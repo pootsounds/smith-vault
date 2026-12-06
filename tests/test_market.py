@@ -57,6 +57,29 @@ class Parsers(unittest.TestCase):
         self.assertEqual(pts[-1], (1796565600, 46032.89))
         self.assertEqual(g.call_args[1]["params"]["limit"], 7 * 24 + 1)
 
+    def test_bitstamp_five_years_widens_the_step_to_fit_one_answer(self):
+        _, g = self.run_with(BITSTAMP, market._bitstamp, "5y")
+        p = g.call_args[1]["params"]
+        self.assertEqual((p["step"], g.call_count), (259200, 1))
+        self.assertLessEqual(p["limit"], 1000)
+        self.assertGreaterEqual(p["step"] * p["limit"], market.RANGES["5y"][0])
+
+    def test_coinbase_five_years_pages_through_daily_candles(self):
+        _, g = self.run_with(COINBASE, market._coinbase, "5y")
+        self.assertEqual(g.call_count, 7)
+        self.assertEqual(g.call_args[1]["params"]["granularity"], 86400)
+
+    def test_kraken_five_years_uses_weekly_candles(self):
+        _, g = self.run_with(KRAKEN, market._kraken, "5y")
+        self.assertEqual(g.call_args[1]["params"]["interval"], 10080)
+
+    def test_coingecko_five_years_comes_from_kraken(self):
+        # CoinGecko's keyless tier refuses anything past 365 days (error 10012), so the long line is Kraken's
+        pts, g = self.run_with(KRAKEN, market._coingecko, "5y")
+        self.assertIn("api.kraken.com", g.call_args[0][0])
+        self.assertEqual(pts[-1], (1796565600, 46061.0))
+        self.assertLessEqual(market.RANGES["1y"][2], market.GECKO_MAX_DAYS)
+
     def test_rate_limit_is_a_plain_message(self):
         with mock.patch.object(httpc, "get", return_value=answer({"status": {"error_code": 429}}, 429)):
             with self.assertRaisesRegex(crypto.CryptoError, "slow down"):

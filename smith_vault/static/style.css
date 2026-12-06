@@ -313,8 +313,10 @@ dialog textarea{resize:vertical;font:13px ui-monospace,Menlo,Consolas,monospace;
 .mkr button{background:none;border:0;color:var(--mute);padding:6px 13px;border-radius:999px;font:600 10.5px var(--sans);letter-spacing:.12em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
 .mkr button:hover{color:var(--gold)}
 .mkr button[aria-pressed=true]{background:linear-gradient(135deg,var(--gold),var(--gold2));color:var(--ongold);box-shadow:0 2px 8px -3px color-mix(in srgb,var(--gold) 70%,transparent)}
-.mts{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px;transition:opacity .2s}
+.mts{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px;transition:opacity .2s}
 .mts.busy{opacity:.5}
+.mkr .mks{display:none}
+.mknote{margin:10px 2px 0;font-size:12px}
 .mt{--cs:var(--cc);position:relative;overflow:hidden;border-radius:14px;padding:16px 18px 14px;border:1px solid color-mix(in srgb,var(--cc) 24%,var(--line));
   background:radial-gradient(120% 90% at 100% 0%,color-mix(in srgb,var(--cc) 15%,transparent),transparent 62%),linear-gradient(180deg,var(--panel),color-mix(in srgb,var(--panel) 65%,var(--bg)));
   box-shadow:inset 0 1px 0 color-mix(in srgb,var(--cc) 30%,transparent),0 14px 30px -22px rgba(0,0,0,.7)}
@@ -339,8 +341,15 @@ dialog textarea{resize:vertical;font:13px ui-monospace,Menlo,Consolas,monospace;
 .mtf b{font:600 13px var(--num);font-variant-numeric:var(--numv);color:var(--text);letter-spacing:0;text-transform:none;margin-left:4px}
 .mtx{color:var(--mute);font-size:13px;margin:14px 0 4px}
 @media (prefers-reduced-motion:reduce){.mtdot::after{animation:none;opacity:0}}
+/* wider screens: each coin is a full-width row, details on the left and a long chart running to the right edge */
+@media (min-width:641px){
+  .mt{display:grid;grid-template-columns:230px minmax(0,1fr);grid-template-areas:"h w" "p w" "d w" "f w";grid-template-rows:auto auto 1fr auto;column-gap:22px;padding:16px 0 14px 20px}
+  .mth{grid-area:h;padding-right:4px}.mtp{grid-area:p}.mtd{grid-area:d}.mtf{grid-area:f;justify-content:flex-start;gap:18px}.mtx{grid-column:1/-1;padding-right:20px}
+  .mtw{grid-area:w;align-self:center;height:124px;margin:0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 9%);mask-image:linear-gradient(90deg,transparent,#000 9%)}
+  .mtc{margin-left:auto}
+}
 @media (max-width:640px){
-  .mkr{display:flex;width:100%;box-sizing:border-box}.mkr button{flex:1;padding:7px 2px;letter-spacing:.08em}
+  .mkr{display:flex;width:100%;box-sizing:border-box}.mkr button{flex:1;padding:7px 2px;letter-spacing:.08em}.mkr .mkl{display:none}.mkr .mks{display:inline}
   .mt{display:grid;grid-template-columns:minmax(0,1fr) 54%;grid-template-areas:"h h" "p w" "d w" "f f";column-gap:12px;padding:14px 16px 12px}
   .mth{grid-area:h}.mtp{grid-area:p;font-size:25px;margin-top:10px;align-self:end}.mtd{grid-area:d;align-self:start}
   .mtw{grid-area:w;height:66px;margin:10px -16px 0 0;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14%);mask-image:linear-gradient(90deg,transparent,#000 14%)}.mtf{grid-area:f}.mtx{grid-column:1/-1}

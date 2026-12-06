@@ -184,6 +184,10 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.click('#dclose'); await p.waitForTimeout(500);
     ok('market section shows the picked coins', (await p.locator('#cmk .mt').count()) === 3 && /Solana/.test(await p.textContent('#cmk')) && !/Ethereum/.test(await p.textContent('#cmk')), await p.textContent('#cmk'));
     ok('market tiles draw a price line', (await p.locator('#cmk .mtl').count()) === 3);
+    const mkBoxes = await p.$$eval('#cmk .mt', a => a.map(e => { const b = e.getBoundingClientRect(); return [b.left, b.top, b.width]; }));
+    ok('market tiles are stacked as full-width rows on a wide screen', mkBoxes.every(b => b[0] === mkBoxes[0][0] && b[2] > 600) && mkBoxes[1][1] > mkBoxes[0][1] && mkBoxes[2][1] > mkBoxes[1][1], JSON.stringify(mkBoxes));
+    await p.click('[data-mkr="5y"]'); await p.waitForFunction(() => document.querySelector('[data-mkr="5y"]').getAttribute('aria-pressed') === 'true' && !document.querySelector('.mts.busy'));
+    ok('a five-year span can be picked', /past five years/.test(await p.textContent('#cmk')) && (await p.locator('#cmk .mtl').count()) === 3);
     await p.click('[data-mkr="30d"]'); await p.waitForFunction(() => document.querySelector('[data-mkr="30d"]').getAttribute('aria-pressed') === 'true' && !document.querySelector('.mts.busy'));
     const stR = await (await ctx.request.get(base + '/api/state')).json();
     ok('market time span is saved on the server', stR.settings.crypto_range === '30d', stR.settings.crypto_range);
@@ -216,7 +220,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.click('[data-t="crypto"]');
     ok('Crypto tab shows only crypto', !!(await p.$('[data-cy]')) && !(await p.$('#grid .card')));
     await p.click('[data-t="all"]');
-    await p.click('[data-cy]'); await p.click('#cdel'); await p.fill('#rtype', 'remove'); await p.click('#rgo'); await p.waitForTimeout(400);
+    await p.click('button.open[data-cy]'); await p.click('#cdel'); await p.fill('#rtype', 'remove'); await p.click('#rgo'); await p.waitForTimeout(400);
     ok('crypto wallet can be removed', !(await p.$('[data-cy]')));
     await p.unroute('**/api/crypto/refresh');
     ok('no update notice when nothing is waiting', await p.$eval('#updbar', e => e.hidden));

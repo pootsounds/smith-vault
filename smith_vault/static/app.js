@@ -1048,7 +1048,7 @@ document.addEventListener('click',e=>{const t=e.target;
 /* ---- crypto markets: price over time for up to three coins (settings.crypto_watch) over a span picked on the page
    (settings.crypto_range), from the same source as the wallets (settings.crypto_src). The server fetches and caches the
    lines (GET /api/crypto/market); the page asks again every minute while open. Touching a line reads the price at that time. ---- */
-const MKR=[['1d','Day','past day'],['7d','Week','past week'],['30d','Month','past month'],['90d','3 Months','past three months'],['1y','Year','past year']];
+const MKR=[['1d','Day','past day','1D'],['7d','Week','past week','1W'],['30d','Month','past month','1M'],['90d','3 Months','past three months','3M'],['1y','Year','past year','1Y'],['5y','5 Years','past five years','5Y']];
 const MKC={btc:['#f2a33a','₿'],eth:['#9aa6f7','Ξ'],ltc:['#a9bcd6','Ł'],sol:['#b993f2','◎'],xrp:['#7fc0de','X'],doge:['#d9b85c','Ð'],ada:['#6c97e6','₳'],avax:['#e87474','A'],link:['#6f8ff0','⬡'],dot:['#e86aa4','●'],bch:['#86c98f','₿'],xlm:['#cfd2dc','✦']};
 const MKX=95;     // the line stops a little short of the right edge so the live dot is not cut off
 let mkData=null,mkSig='',mkLoading=false,mkPend=null,mkTimer=null,mkErr='';
@@ -1085,8 +1085,8 @@ function renderMarket(){
   const coins=mkData?mkData.coins:w.map(k=>({coin:k,name:((settings.market_coins||[]).find(x=>x[0]===k)||[k,k.toUpperCase()])[1],sym:k.toUpperCase(),pts:[],msg:mkErr||'Loading…'}));
   const newest=mkData?Math.max(0,...mkData.coins.map(c=>c.ts||0)):0;
   el.innerHTML=`<div class="glh cmh"><div><h2>Crypto markets</h2><small>${esc(src||'')} · ${MKR.find(x=>x[0]===r)[2]}${newest?' · updated '+ago(Math.round((Date.now()/1000-newest)/60)):''}</small></div><button type="button" class="lk mkpick" id="mkPick">Choose coins</button></div>`
-   +`<div class="mkr" role="group" aria-label="Time span">${MKR.map(x=>`<button type="button" data-mkr="${x[0]}" aria-pressed="${x[0]===r}">${x[1]}</button>`).join('')}</div>`
-   +`<div class="mts${mkPend?' busy':''}">${coins.map(c=>mkTile(c,r)).join('')}</div>`+(mkErr&&mkData?`<p class="ld errmsg" style="margin-top:8px">${esc(mkErr)}</p>`:'');
+   +`<div class="mkr" role="group" aria-label="Time span">${MKR.map(x=>`<button type="button" data-mkr="${x[0]}" aria-pressed="${x[0]===r}" aria-label="${x[1]}"><span class="mkl">${x[1]}</span><span class="mks" aria-hidden="true">${x[3]}</span></button>`).join('')}</div>`
+   +`<div class="mts${mkPend?' busy':''}">${coins.map(c=>mkTile(c,r)).join('')}</div>`+(mkData&&mkData.note?`<p class="ld mknote">${esc(mkData.note)}</p>`:'')+(mkErr&&mkData?`<p class="ld errmsg" style="margin-top:8px">${esc(mkErr)}</p>`:'');
 }
 async function mkRange(r){
   if(r===(mkPend||(mkData&&mkData.range)||settings.crypto_range))return;
