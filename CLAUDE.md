@@ -70,4 +70,4 @@ CI runs the same. If you change `static/`, the version shown in the app changes 
 - The PIN lock is a screen hider, not security. The server password plus HTTPS/Tailscale is the security.
 
 ## Ideas the owner has not asked for yet
-Sync Appearance choices across devices; a value-over-time chart from `spot_history`; photos from the phone camera on the add form.
+A value-over-time chart from `spot_history`; photos from the phone camera on the add form.
