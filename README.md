@@ -108,4 +108,4 @@ See `CLAUDE.md` for how the code is organized and the rules for changing it.
 
 ## App icon
 
-The icon is a gold bank-vault door. `branding/` holds it as SVG, ICO and PNG (512 and 1024 px) for use anywhere else. `python3 tools/make_icons.py` redraws every size (needs Pillow).
+The icon is a polished gold bank-vault door on a charcoal tile, drawn in the style of an iOS app icon. `branding/` holds it as SVG, ICO and PNG (512 and 1024 px) for use anywhere else. `node tools/make_icons.js` redraws every size (uses the Playwright that the tests already install).
