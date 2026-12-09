@@ -355,6 +355,9 @@ document.addEventListener('click',e=>{
   const sb=t.closest('[data-s]');if(sb){si=+sb.dataset.s;fi=FS[si][3];applyFont();saveLook()}
   const rb=t.closest('[data-r]');if(rb){const r=PROF[+rb.dataset.r];pi=r[1];si=r[2];fi=FS[si][3];applyFont();saveLook()}
   const ab=t.closest('[data-a]');if(ab){ai=+ab.dataset.a;applyFont();saveLook()}
+  const am=t.closest('[data-auto]');if(am)setAuto(am.dataset.auto==='1');
+  const ap=t.closest('[data-autop]');if(ap){const[sl,k]=ap.dataset.autop.split(':');auto[sl]=PROF[+k][0];applyFont();saveLook()}
+  if(t.closest('[data-geo]'))locate(true);
   if(t.dataset.edit)editEntry(t.dataset.edit);
   if(t.dataset.sell)askSell(t.dataset.sell);
   if(t.dataset.unsell)unsell(t.dataset.unsell);
@@ -763,6 +766,61 @@ const CG="'Cormorant Garamond',Georgia,serif",MA="'Manrope',system-ui,sans-serif
 const FS=[['Heritage',CG,MA,0],['Heritage, lining numbers',CG,MA,1],['Playfair',"'Playfair Display',Georgia,serif",MA,2],['Bodoni',"'Bodoni Moda',Georgia,serif",MA,3],['Inscription',"Cinzel,Georgia,serif",MA,4],['Caslon',LC,LC,5],['Modern',MA,MA,6]];
 const PROF=[['Heritage vault',0,0],['Midnight banker',1,2],['Emerald estate',2,3],['Roman treasury',3,4],['Counting house',4,5],['Daylight ledger',5,1],['Pearl exchange',6,2],['Garden ledger',7,5],['Blush atelier',8,3],['Sandstone archive',9,4],['Sky bank',10,6]];
 const ART=[['Soft watermark','mark','Large, faint, and monochrome'],['Quarter medallion','corner','A quarter of the coin in the lower corner'],['Gilded medal','medal','A small round medal with a metal ring'],['Edge fade','fade','The image fades in from the right edge'],['No images','off','Clean cards, text only']];
+/* ---- automatic light and dark: the daytime profile while the sun is up where this device is, the night profile after sunset.
+   On/off and the two profiles are shared with every device (settings.look.auto, profiles kept by name). The position stays on
+   this device only (localStorage vault-geo, rounded to about 1 km) and is never sent to the server, so a phone on a trip follows
+   its own sunset. Without a position the time zone gives a rough one. The sun's height is worked out here (low-precision solar
+   formula, good to about a minute); sunrise/sunset = upper edge of the sun at the horizon (-0.833 degrees). */
+let auto={on:false,day:'Daylight ledger',night:'Heritage vault'},geo=null,geoMsg='',effKey='';
+const profIx=n=>PROF.findIndex(r=>r[0]===n);
+const profTone=k=>PAL[PROF[k][1]][2];
+function sunAlt(t,lat,lon){const d=t/864e5-10957.5,rad=Math.PI/180;
+  const g=(357.529+0.98560028*d)*rad,q=280.459+0.98564736*d,Lm=(q+1.915*Math.sin(g)+0.020*Math.sin(2*g))*rad,e=(23.439-0.00000036*d)*rad;
+  const ra=Math.atan2(Math.cos(e)*Math.sin(Lm),Math.cos(Lm)),dec=Math.asin(Math.sin(e)*Math.sin(Lm));
+  const ha=((280.46061837+360.98564736629*d)%360+lon)*rad-ra;
+  return Math.asin(Math.sin(lat*rad)*Math.sin(dec)+Math.cos(lat*rad)*Math.cos(dec)*Math.cos(ha))/rad}
+const isDay=(t,lat,lon)=>sunAlt(t,lat,lon)>-0.833;
+/* the next sunrise or sunset after t (5-minute steps up to two days, then halved down to a few seconds); null in polar day/night */
+function nextFlip(t,lat,lon){const d0=isDay(t,lat,lon);let a=t;
+  for(let b=t+3e5;b<=t+1728e5;a=b,b+=3e5)if(isDay(b,lat,lon)!==d0){while(b-a>5e3){const m=(a+b)/2;if(isDay(m,lat,lon)===d0)a=m;else b=m}return b}
+  return null}
+const ZONES={'America/New_York':[40.71,-74.01],'America/Detroit':[42.33,-83.05],'America/Indiana/Indianapolis':[39.77,-86.16],'America/Kentucky/Louisville':[38.25,-85.76],
+  'America/Chicago':[41.88,-87.63],'America/Denver':[39.74,-104.99],'America/Boise':[43.62,-116.2],'America/Phoenix':[33.45,-112.07],'America/Los_Angeles':[34.05,-118.24],
+  'America/Anchorage':[61.22,-149.9],'Pacific/Honolulu':[21.31,-157.86],'America/Puerto_Rico':[18.47,-66.11],'America/Toronto':[43.65,-79.38],'America/Vancouver':[49.28,-123.12],
+  'Europe/London':[51.51,-0.13],'Europe/Paris':[48.86,2.35],'Europe/Berlin':[52.52,13.4],'Asia/Tokyo':[35.68,139.69],'Australia/Sydney':[-33.87,151.21]};
+function zoneGeo(){let z='';try{z=Intl.DateTimeFormat().resolvedOptions().timeZone||''}catch(e){}
+  const c=ZONES[z];return c?{lat:c[0],lon:c[1],how:'zone'}:{lat:38,lon:-new Date().getTimezoneOffset()/4,how:'zone'}}
+try{const g=JSON.parse(localStorage.getItem('vault-geo')||'null');if(g&&Number.isFinite(g.lat)&&Number.isFinite(g.lon)&&Math.abs(g.lat)<=90&&Math.abs(g.lon)<=180)geo={lat:g.lat,lon:g.lon,how:'gps'}}catch(e){}
+const here=()=>geo||zoneGeo();
+/* ask=true: the person tapped (the browser may ask permission). Location needs the https address; on a plain http address it is refused. */
+function locate(ask){
+  if(!navigator.geolocation||!window.isSecureContext){if(ask){geoMsg='Location only works on the https address of the vault. Using your time zone for now.';drawAuto()}return}
+  navigator.geolocation.getCurrentPosition(p=>{geo={lat:Math.round(p.coords.latitude*100)/100,lon:Math.round(p.coords.longitude*100)/100,how:'gps'};
+      try{localStorage.setItem('vault-geo',JSON.stringify(geo))}catch(e){}geoMsg='';applyFont()},
+    ()=>{if(ask){geoMsg='Location was not allowed. Using your time zone instead, so the switch may be some minutes off.';drawAuto()}},
+    {maximumAge:36e5,timeout:15000,enableHighAccuracy:false})}
+/* follow the device when it travels: refresh quietly on open, only if location was allowed before (never prompts) */
+function locateQuiet(){if(!auto.on||!navigator.permissions||!navigator.geolocation)return;
+  navigator.permissions.query({name:'geolocation'}).then(s=>{if(s.state==='granted')locate(false)}).catch(()=>{})}
+/* the colors and font set in use: the manual choice, or the daytime/night profile when automatic is on */
+function effPS(){if(!auto.on)return[pi,si];const h=here(),k=profIx(isDay(Date.now(),h.lat,h.lon)?auto.day:auto.night);return k<0?[pi,si]:[PROF[k][1],PROF[k][2]]}
+function setAuto(on){
+  if(on&&!auto.on){const k=PROF.findIndex(r=>r[1]===pi&&r[2]===si);if(k>=0)auto[profTone(k)==='light'?'day':'night']=PROF[k][0]}
+  auto.on=on;applyFont();saveLook();if(on&&!geo)locate(true)}
+function drawAuto(){
+  $('automode').innerHTML=[[0,'Always the same','The profile and colors you pick below'],[1,'Automatic','Light from sunrise, dark from sunset']].map(x=>`<button type="button" data-auto="${x[0]}" aria-pressed="${!!x[0]===auto.on}" style="background:var(--panel);color:var(--text)"><b>${x[1]}</b><small>${x[2]}</small></button>`).join('');
+  $('profsec').hidden=$('palsec').hidden=$('sets').hidden=auto.on;
+  $('fontnote').textContent=auto.on?'Headings and text follow the daytime and night profiles. The numbers font is still your pick.':'The typeface for headings and text, with a separate choice for numbers.';
+  if(!auto.on){$('autoui').innerHTML='';return}
+  const ch=(tone,cur,slot)=>PROF.map((r,k)=>[r,k]).filter(x=>profTone(x[1])===tone).map(([r,k])=>{const A=PAL[r[1]][1],B=FS[r[2]];
+    return `<button type="button" data-autop="${slot}:${k}" aria-pressed="${r[0]===cur}" style="background:${A.bg};color:${A.text};border-color:${A.line}"><b style="font-family:${B[1]}">${esc(r[0])}</b><small style="font-family:${B[2]}">${esc(PAL[r[1]][0])}, ${esc(B[0])}</small></button>`}).join('');
+  const h=here(),now=Date.now(),day=isDay(now,h.lat,h.lon),f1=nextFlip(now,h.lat,h.lon),f2=f1&&nextFlip(f1+6e4,h.lat,h.lon);
+  const tm=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'}),A=day?'Sunset':'Sunrise',B=day?'sunrise':'sunset';
+  const line=f1?`${A} ${tm(f1)}${f2?`, then ${B} ${tm(f2)}`:''}.`:(day?'The sun does not set here today.':'The sun does not rise here today.');
+  $('autoui').innerHTML=`<h4 class="ls">Daytime profile</h4><div class="chips" id="autoday">${ch('light',auto.day,'day')}</div><h4 class="ls">Night profile</h4><div class="chips" id="autonight">${ch('dark',auto.night,'night')}</div>
+    <p class="ld" id="autonow" style="margin-top:12px;color:var(--text)">Showing the ${day?'daytime':'night'} profile. ${line} Times are ${h.how==='gps'?'for where this device is':'estimated from your time zone'}.</p>
+    <div class="picbtns" style="margin-top:8px"><button type="button" class="pbtn" data-geo="1">${h.how==='gps'?'Update my location':'Use my location'}</button></div>
+    <p class="ld" id="geomsg" role="status" style="margin-top:8px">${esc(geoMsg||'Your location stays on this device and is never sent to the vault. Each phone or computer uses its own.')}</p>`}
 /* Appearance choices are saved on the server (settings.look) so they match on every device and survive the
    phone clearing its storage. The copy in localStorage only paints the right look before the vault has loaded.
    The card style is kept by name (art), not position; older copies stored a position (a) in the old list order. */
@@ -770,8 +828,10 @@ let fi=0,pi=0,si=0,ai=0,lo='tone',lookT=null,lookBusy=0;
 function setLook(L){if(!L||typeof L!=='object')return;const ix=(v,n)=>Number.isInteger(v)&&v>=0&&v<n?v:0;
   pi=ix(L.p,PAL.length);si=ix(L.s,FS.length);fi=ix(L.n,FONTS.length);
   let k=ART.findIndex(x=>x[1]===L.art);if(k<0&&Number.isInteger(L.a))k=ART.findIndex(x=>x[1]===['corner','mark','medal','fade','off'][L.a]);ai=k<0?0:k;
-  lo=['tone','gray','orig'].includes(L.l)?L.l:'tone'}
-const lookOf=()=>({p:pi,s:si,n:fi,art:ART[ai][1],l:lo});
+  lo=['tone','gray','orig'].includes(L.l)?L.l:'tone';
+  const A=L.auto&&typeof L.auto==='object'?L.auto:{},ok=(n,t)=>{const k=profIx(n);return k>=0&&profTone(k)===t};
+  auto={on:A.on===true,day:ok(A.day,'light')?A.day:'Daylight ledger',night:ok(A.night,'dark')?A.night:'Heritage vault'}}
+const lookOf=()=>({p:pi,s:si,n:fi,art:ART[ai][1],l:lo,auto:{on:auto.on,day:auto.day,night:auto.night}});
 try{setLook(JSON.parse(localStorage.getItem('vault-look')||'null'))}catch(e){}
 /* a choice was made here: save it for every device (short pause so clicking through the options sends one request) */
 function saveLook(){clearTimeout(lookT);lookBusy++;lookT=setTimeout(()=>{const L=lookOf();
@@ -802,7 +862,7 @@ const ph=i=>{if(i.img)return i.img;const t=typeImg[groupKey(i)];if(t)return t;co
   return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>${d}${b}</svg>`).replace(/'/g,'%27')};
 function shrink(f){return new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,480/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.max(1,im.width*k);c.height=Math.max(1,im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(),'image/jpeg',.82)};im.onerror=no;im.src=r.result};r.onerror=no;r.readAsDataURL(f)})}
 const upload=b=>api('POST','/api/media',b).then(r=>r.url);
-function applyFont(){const f=FONTS[fi]||FONTS[0],P=PAL[pi]||PAL[0],F=FS[si]||FS[0],s=document.documentElement.style;
+function applyFont(){const E=effPS(),f=FONTS[fi]||FONTS[0],P=PAL[E[0]]||PAL[0],F=FS[E[1]]||FS[0],s=document.documentElement.style;effKey=E.join();
   KEYS.forEach(k=>s.removeProperty('--'+k));Object.entries(P[1]).forEach(([k,v])=>s.setProperty('--'+k,v));document.documentElement.dataset.theme=P[2];s.setProperty('--ongold',P[2]==='light'?'#fff':'#1a1408');s.setProperty('--stock',P[2]==='light'?'#2f7d6d':'#4fae9b');s.setProperty('--crypto',P[2]==='light'?'#a8601a':'#e8a35a');s.colorScheme=P[2];
   s.setProperty('--serif',F[1]);s.setProperty('--sans',F[2]);s.setProperty('--num',f[1]);s.setProperty('--numv',f[2]);
   try{localStorage.setItem('vault-look',JSON.stringify(lookOf()))}catch(e){}
@@ -815,8 +875,13 @@ function applyFont(){const f=FONTS[fi]||FONTS[0],P=PAL[pi]||PAL[0],F=FS[si]||FS[
   $('profs').innerHTML=PROF.map((r,k)=>{const A=PAL[r[1]][1],B=FS[r[2]];return `<button data-r="${k}" aria-pressed="${r[1]===pi&&r[2]===si}" style="background:${A.bg};color:${A.text};border-color:${A.line}"><b style="font-family:${B[1]}">${r[0]}</b><small style="font-family:${B[2]}">${PAL[r[1]][0]}, ${B[0]}</small></button>`}).join('');
   $('pals').innerHTML=PAL.map((x,k)=>`<button data-p="${k}" aria-pressed="${k===pi}" style="background:${x[1].bg};color:${x[1].text};border-color:${x[1].line}"><b>${x[0]}</b><span style="display:flex;gap:4px;margin-top:6px"><i style="width:18px;height:8px;background:${x[1].panel};border:1px solid ${x[1].line}"></i><i style="width:18px;height:8px;background:${x[1].gold||'#e0b341'}"></i></span></button>`).join('');
   $('sets').innerHTML=FS.map((x,k)=>`<button data-s="${k}" aria-pressed="${k===si}" style="background:var(--panel);color:var(--text)"><b style="font-family:${x[1]}">${x[0]}</b><small style="font-family:${x[2]}">Body text 1,234</small></button>`).join('');
-  $('fonts').innerHTML=FONTS.map((x,k)=>`<button aria-pressed="${k===fi}" data-f="${k}"><b style="font-family:${x[1]};font-variant-numeric:${x[2]}">$12,480.67</b><small>${x[0]}</small></button>`).join('')}
+  $('fonts').innerHTML=FONTS.map((x,k)=>`<button aria-pressed="${k===fi}" data-f="${k}"><b style="font-family:${x[1]};font-variant-numeric:${x[2]}">$12,480.67</b><small>${x[0]}</small></button>`).join('');
+  drawAuto()}
 applyFont();
+/* automatic light and dark: check once a minute and whenever the app comes back to the screen */
+setInterval(()=>{if(auto.on&&effPS().join()!==effKey)applyFont()},6e4);
+document.addEventListener('visibilitychange',()=>{if(document.hidden||!auto.on)return;locateQuiet();if(effPS().join()!==effKey)applyFont();else if($('ldlg').open)drawAuto()});
+locateQuiet();
 if(pinHash)lockNow();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('/sw.js').catch(()=>{});
 boot();

@@ -218,6 +218,17 @@ def look(d):
     if d.get("art") not in ART_STYLES or d.get("l") not in LOGO_TONES:
         raise ValueError("Bad appearance choice.")
     out["art"], out["l"] = d["art"], d["l"]
+    # automatic light/dark: on/off plus the daytime and night profile, kept by name (the browser checks
+    # the names against its own list). Older looks have no "auto" and stay as they are.
+    a = d.get("auto")
+    if a is not None:
+        if not isinstance(a, dict) or not isinstance(a.get("on"), bool):
+            raise ValueError("Bad appearance choice.")
+        for k in ("day", "night"):
+            v = a.get(k)
+            if not isinstance(v, str) or not 0 < len(v) <= 40 or not all(c.isalnum() or c in " -'" for c in v):
+                raise ValueError("Bad appearance choice.")
+        out["auto"] = {"on": a["on"], "day": a["day"], "night": a["night"]}
     return out
 
 

@@ -340,7 +340,36 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.evaluate(() => localStorage.removeItem('vault-look')); await p.reload(); await p.waitForSelector('#boot', { state: 'hidden' });
     ok('appearance comes back from the server after storage is cleared', (await p.evaluate(() => [document.documentElement.dataset.art, pi].join())) === 'fade,2');
     await p.click('#menuBtn'); await p.click('#lookBtn'); await p.click('#arts [data-a="0"]'); await p.click('#pals [data-p="0"]');
-    await p.waitForFunction(() => settings.look && settings.look.art === 'mark' && settings.look.p === 0); await p.click('#lclose');
+    await p.waitForFunction(() => settings.look && settings.look.art === 'mark' && settings.look.p === 0);
+
+    // automatic light and dark: sunrise/sunset worked out in the browser, the device's position stays on the device
+    ok('sunrise and sunset match NOAA for New York (Dec 9 2026: 7:07 AM, 4:28 PM, within 3 minutes)', await p.evaluate(() => {
+      const r = nextFlip(Date.parse('2026-12-09T05:00:00Z'), 40.71, -74.01), s = nextFlip(r + 6e4, 40.71, -74.01);
+      return Math.abs(r - Date.parse('2026-12-09T12:07:00Z')) < 18e4 && Math.abs(s - Date.parse('2026-12-09T21:28:00Z')) < 18e4 }));
+    ok('polar night has no sunrise to wait for', await p.evaluate(() => nextFlip(Date.parse('2026-12-20T00:00:00Z'), 78.2, 15.6) === null));
+    ok('automatic is off by default', await p.evaluate(() => !auto.on) && await p.isVisible('#profsec'));
+    await ctx.setGeolocation({ latitude: 40.71283, longitude: -74.00601 }); await ctx.grantPermissions(['geolocation'], { origin: base });
+    await p.click('#automode [data-auto="1"]');
+    await p.waitForFunction(() => settings.look && settings.look.auto && settings.look.auto.on);
+    ok('automatic hides the manual profiles and colors and shows daytime and night picks', await p.isHidden('#profsec') && await p.isHidden('#palsec') && await p.isVisible('#autoday') && await p.isVisible('#autonight'));
+    ok('daytime picks are all light and night picks all dark', await p.evaluate(() => [...document.querySelectorAll('#autoday [data-autop]')].every(b => profTone(+b.dataset.autop.split(':')[1]) === 'light') && [...document.querySelectorAll('#autonight [data-autop]')].every(b => profTone(+b.dataset.autop.split(':')[1]) === 'dark') && document.querySelectorAll('#autoday [data-autop]').length === 6));
+    await p.waitForFunction(() => geo && geo.how === 'gps');
+    ok('the device position is rounded and kept on the device only', await p.evaluate(() => JSON.parse(localStorage.getItem('vault-geo')).lat === 40.71 && geo.lon === -74.01) && !JSON.stringify((await (await ctx.request.get(base + '/api/state')).json()).settings.look).includes('40.71'));
+    await p.click('#autonight [data-autop="night:1"]');
+    await p.waitForFunction(() => settings.look.auto.night === 'Midnight banker');
+    const where = await p.evaluate(() => { let d = null, n = null; for (let lon = -180; lon < 180; lon += 15) { if (isDay(Date.now(), 0, lon)) d = d ?? lon; else n = n ?? lon } return [d, n] });
+    const at = lon => p.evaluate(l => { geo = { lat: 0, lon: l, how: 'gps' }; applyFont(); return [document.documentElement.dataset.theme, getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(), pi] }, lon);
+    const dayLook = await at(where[0]), nightLook = await at(where[1]);
+    ok('where the sun is up the daytime profile shows', dayLook[0] === 'light' && dayLook[1] === '#f4f0e6', dayLook.join());
+    ok('where it is night the chosen night profile shows', nightLook[0] === 'dark' && nightLook[1] === '#0d1422', nightLook.join());
+    ok('automatic does not change the saved manual colors', nightLook[2] === 0 && dayLook[2] === 0);
+    ok('a bad automatic choice is refused', (await ctx.request.put(base + '/api/settings', { headers: { 'X-SV': '1', Origin: base }, data: { look: { p: 0, s: 0, n: 0, art: 'mark', l: 'tone', auto: { on: 'yes', day: 'x', night: 'y' } } } })).status() === 400);
+    ok('an unknown profile name falls back to the default', await p.evaluate(() => { const was = lookOf(); setLook({ ...was, auto: { on: true, day: 'Heritage vault', night: 'Nope' } }); const r = auto.day === 'Daylight ledger' && auto.night === 'Heritage vault'; setLook(was); return r }));
+    await p.click('#automode [data-auto="0"]');
+    await p.waitForFunction(() => settings.look.auto && !settings.look.auto.on);
+    ok('turning automatic off brings back the manual look', await p.isVisible('#profsec') && (await p.evaluate(() => document.documentElement.dataset.theme)) === 'dark');
+    await p.evaluate(() => { localStorage.removeItem('vault-geo'); geo = null }); await ctx.clearPermissions();
+    await p.click('#lclose');
     await p.click('#menuBtn'); await p.click('#outBtn'); await p.waitForURL(/signin/);
     await p.fill('#user', 'brandon'); await p.fill('#pass', 'a brand new password'); await p.click('#go'); await p.waitForURL(u => !/signin/.test(u.toString())); await p.waitForSelector('#boot', { state: 'hidden' });
     ok('signing back in with the new password works', (await p.locator('.card').count()) === 4);

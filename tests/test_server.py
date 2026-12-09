@@ -519,6 +519,18 @@ class NumistaApi(Base):
             self.assertEqual(self.e.req("PUT", "/api/settings", {"look": bad})[0], 400, bad)
         self.assertEqual(self.e.req("GET", "/api/state")[1]["settings"]["look"], look)
 
+    def test_auto_light_dark_is_shared(self):
+        auto = {"on": True, "day": "Daylight ledger", "night": "Midnight banker"}
+        look = {"p": 0, "s": 0, "n": 0, "art": "mark", "l": "tone", "auto": dict(auto, lat=40.1)}
+        s, j, *_ = self.e.req("PUT", "/api/settings", {"look": look})
+        self.assertEqual((s, j["look"]["auto"]), (200, auto))     # nothing but on/day/night is kept (no location)
+        base = {"p": 0, "s": 0, "n": 0, "art": "mark", "l": "tone"}
+        for bad in ({"on": "yes", "day": "a", "night": "b"}, {"on": True, "day": "", "night": "b"},
+                    {"on": True, "day": "<script>", "night": "b"}, {"on": True, "day": "a" * 41, "night": "b"},
+                    {"on": True, "day": "a"}, [], "on"):
+            self.assertEqual(self.e.req("PUT", "/api/settings", {"look": dict(base, auto=bad)})[0], 400, bad)
+        self.assertEqual(self.e.req("GET", "/api/state")[1]["settings"]["look"]["auto"], auto)
+
     def test_bad_settings(self):
         self.assertEqual(self.e.req("PUT", "/api/settings", {"images_policy": "bogus"})[0], 400)
         self.assertEqual(self.e.req("PUT", "/api/settings", {"numista_key": "a b"})[0], 400)
