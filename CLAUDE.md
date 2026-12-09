@@ -10,7 +10,8 @@ ordinary design changes. Ask only when a choice cannot be undone or could reason
 ## Rules that must not be broken
 
 - **No third-party dependencies** on the server. Standard library only, Python 3.11 compatible (no 3.12-only syntax).
-  The only optional import is Pillow in `tools/make_icons.py`.
+  App icons are drawn by `tools/make_icons.js` (one SVG master rendered by the Playwright the tests already use;
+  run `node tools/make_icons.js`). It writes `smith_vault/static/*` icons and copies into `branding/`. No Pillow.
 - **Secrets never leave the server.** API keys live in env or the `settings` table; no endpoint returns them;
   error text is redacted (`spot._redact`). Add a test when adding anything that touches a key.
 - **Everything from outside is sanitized** in `sanitize.py` before storage. `static/app.js` `sanitizeBackup` mirrors it
