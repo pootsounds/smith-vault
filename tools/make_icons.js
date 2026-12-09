@@ -11,7 +11,18 @@ const f = v => (+v.toFixed(2)).toString();
 const at = (r, deg) => [512 + r * Math.cos(deg * Math.PI / 180), 512 + r * Math.sin(deg * Math.PI / 180)];
 
 // scale < 1 shrinks the door inside the tile (maskable icons need a wider safe area).
-function svg(scale = 1) {
+// rounded = true clips the tile to an iOS-style squircle with see-through corners (for dashboards and docs,
+// which show the image as-is; the installable app icons stay full-bleed).
+function squircle() {                                           // superellipse n=5, close to Apple's continuous corners
+  const pts = [];
+  for (let i = 0; i < 256; i++) {
+    const t = i / 256 * 2 * Math.PI, c = Math.cos(t), s = Math.sin(t);
+    pts.push(`${f(512 + 512 * Math.sign(c) * Math.abs(c) ** 0.4)} ${f(512 + 512 * Math.sign(s) * Math.abs(s) ** 0.4)}`);
+  }
+  return `M${pts.join('L')}Z`;
+}
+
+function svg(scale = 1, rounded = false) {
   const o = [];
   o.push(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">`);
   o.push(`<defs>
@@ -29,7 +40,9 @@ function svg(scale = 1) {
 <filter id="drop" x="-30%" y="-30%" width="160%" height="170%"><feGaussianBlur in="SourceAlpha" stdDeviation="24"/><feOffset dy="30"/><feComponentTransfer><feFuncA type="linear" slope=".7"/></feComponentTransfer><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
 <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="9"/></filter>
 <clipPath id="door"><circle cx="512" cy="512" r="360"/></clipPath>
+<clipPath id="tile"><path d="${squircle()}"/></clipPath>
 </defs>`);
+  o.push(rounded ? `<g clip-path="url(#tile)">` : `<g>`);
   o.push(`<rect width="1024" height="1024" fill="url(#bg)"/><rect width="1024" height="1024" fill="url(#glow)"/>`);
   o.push(`<g transform="translate(${512 + 18 * scale} 512) scale(${scale}) translate(-512 -512)">`);
   o.push(`<g filter="url(#drop)">`);
@@ -60,7 +73,7 @@ function svg(scale = 1) {
   }
   o.push(`<circle cx="512" cy="515" r="32" fill="#4a3009" opacity=".45"/><circle cx="512" cy="512" r="30" fill="url(#ball)"/>`);
   o.push(`<g clip-path="url(#door)"><ellipse cx="512" cy="330" rx="330" ry="210" fill="url(#gloss)"/></g>`);
-  o.push(`</g></svg>`);
+  o.push(`</g></g></svg>`);
   return o.join('\n') + '\n';
 }
 
@@ -79,10 +92,10 @@ function ico(pngs) {                                            // PNG-in-ICO (W
 
 (async () => {
   const browser = await chromium.launch(), page = await browser.newPage();
-  const shot = async (size, scale = 1) => {
+  const shot = async (size, scale = 1, rounded = false) => {
     await page.setViewportSize({ width: size, height: size });
-    await page.setContent(`<style>html,body{margin:0;background:#000}svg{display:block;width:${size}px;height:${size}px}</style>${svg(scale)}`);
-    return page.screenshot({ clip: { x: 0, y: 0, width: size, height: size } });
+    await page.setContent(`<style>html,body{margin:0;background:${rounded ? 'transparent' : '#000'}}svg{display:block;width:${size}px;height:${size}px}</style>${svg(scale, rounded)}`);
+    return page.screenshot({ clip: { x: 0, y: 0, width: size, height: size }, omitBackground: rounded });
   };
   const write = (dir, name, data) => { fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, name), data); console.log('wrote', path.relative(ROOT, path.join(dir, name))); };
   write(OUT, 'icon-192.png', await shot(192));
@@ -95,5 +108,7 @@ function ico(pngs) {                                            // PNG-in-ICO (W
   for (const dir of [OUT, BRAND]) { write(dir, 'icon.svg', svg()); write(dir, 'favicon.ico', icoBuf); }
   write(BRAND, 'icon-1024.png', await shot(1024));
   write(BRAND, 'icon-512.png', await shot(512));
+  write(BRAND, 'icon-rounded.svg', svg(1, true));
+  write(BRAND, 'icon-rounded-512.png', await shot(512, 1, true));
   await browser.close();
 })();
