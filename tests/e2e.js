@@ -236,6 +236,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.waitForTimeout(600);
     ok('folded sections hide their full view', !(await p.isVisible('#spot')) && !(await p.isVisible('#mmk .mts')) && !(await p.isVisible('#cmk .mts')) && !(await p.isVisible('#gch .glr')));
     ok('folded spot shows every metal price', (await p.locator('#mkt .fsum .fi').count()) >= 4 && /Gold/.test(await p.textContent('#mkt .fsum')) && await p.isVisible('#mkt .fsum'));
+    ok('folded spot shows a tiny line for each metal', (await p.locator('#mkt .fsum .spi .mksp path').count()) === 4 && await p.isVisible('#mkt .fsum .spi .mksp'));
     ok('folded crypto shows each coin with price and change', (await p.locator('#cmk .fsum .mki').count()) === 3 && /%/.test(await p.textContent('#cmk .fsum')) && (await p.locator('#cmk .fsum .mksp').count()) === 3);
     ok('folded gain or loss shows the total', /Total vault/.test(await p.textContent('#gch .fsum')) && await p.isVisible('#gch .fsum'));
     ok('fold buttons say they are folded', (await p.getAttribute('[data-fold="spot"]', 'aria-expanded')) === 'false');

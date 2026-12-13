@@ -28,6 +28,7 @@ $('ddlg').addEventListener('close',clearBoxes);
 /* server connection */
 const SRCN={goldapicom:'gold-api.com',metalcharts:'MetalCharts',metalpriceapi:'MetalpriceAPI',goldapi:'GoldAPI',custom:'your custom source'};
 let authInfo={mode:'none',username:''};
+let mmData=null,mmSig='',mmLoading=false,mmPend=null,mmTimer=null,mmErr='';
 let rev=0,ver='',settings={images_policy:'all',numista:{}},spotInfo=null,spotTs=null,canUpdate=false,spMsg='';
 let snap=new Map(),gpSnap='{}',tiSnap='{}',inflight=0,pending=Promise.resolve(),retryT=null,polling=false;
 async function api(method,path,body){
@@ -146,13 +147,29 @@ function render(){
   const opts=[['all','All'],['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['paper','Numismatic'],['stock','Private stock'],['crypto','Crypto']];
   $('tabs').innerHTML=opts.map(o=>`<button type="button" aria-pressed="${tab===o[0]}" data-t="${o[0]}">${o[1]}</button>`).join('');
   $('acts').innerHTML=`<button type="button" id="gpBtn">Grade prices</button><button type="button" class="add" id="addBtn">Add item</button>`;
-  $('spotSum').innerHTML=Object.keys(spot).map(m=>fsItem(`<i class="dot" style="background:${META[m][1]}"></i>${META[m][0]}`,fmtSpot(spot[m]))).join('')+(gs?fsItem('Gold : silver',gs.toFixed(1)+' : 1','rat'):'')+(spotInfo&&spotInfo.stale?`<span class="fi warn">Out of date</span>`:'');
+  drawSpotSum();
   renderStock();renderCrypto();renderGrid();renderSold();drawPriv();applyFold();
 }
 /* ---- folding: the spot, crypto market and gain-or-loss sections can each fold down to one condensed line of their
    main numbers. Which ones are folded is a server setting (settings.fold) so every device follows; localStorage only
    paints it before the vault has loaded. ---- */
 const fsItem=(l,v,c)=>`<span class="fi${c?' '+c:''}"><span class="fl">${l}</span><b>${v}</b></span>`;
+/* a tiny line of a price history (pairs of [time, price]) for the folded rows; empty when there is no line yet */
+function spark(P){
+  if(!P||P.length<2)return '';
+  const ps=P.map(p=>p[1]),lo=Math.min(...ps),hi=Math.max(...ps),t0=P[0][0],t1=P[P.length-1][0];
+  const step=Math.max(1,Math.floor(P.length/60)),Q=P.filter((p,i)=>i%step===0||i===P.length-1);
+  const d=Q.map((p,i)=>(i?'L':'M')+((p[0]-t0)/(t1-t0||1)*100).toFixed(1)+' '+(hi>lo?(1-(p[1]-lo)/(hi-lo))*100:50).toFixed(1)).join(' ');
+  return `<svg class="mksp" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" vector-effect="non-scaling-stroke"/></svg>`;
+}
+/* the folded Spot prices row: each metal's spot price with a tiny line over the metal chart span, then the ratio */
+function drawSpotSum(){
+  const el=$('spotSum');if(!el)return;
+  const L=mmData?mmData.metals:[],gs=spot.gold>0&&spot.silver>0?spot.gold/spot.silver:0;
+  el.innerHTML=Object.keys(spot).map(m=>{const c=L.find(x=>x.metal===m);
+    return `<span class="fi spi" style="--cc:${META[m][1]}"><span class="fl"><i class="dot" style="background:${META[m][1]}"></i>${META[m][0]}</span><b>${fmtSpot(spot[m])}</b>${spark(c&&c.pts)}</span>`}).join('')
+   +(gs?fsItem('Gold : silver',gs.toFixed(1)+' : 1','rat'):'')+(spotInfo&&spotInfo.stale?`<span class="fi warn">Out of date</span>`:'');
+}
 let folded=new Set(),foldBusy=0,foldT=null;try{folded=new Set(JSON.parse(localStorage.getItem('vault-fold')||'[]'))}catch(e){}
 const FOLDSEC={spot:'mkt',cmk:'cmk',gch:'gch'};
 function applyFold(){
@@ -1179,10 +1196,8 @@ function mkMini(c){
   const P=c.pts||[],col=MKC[c.coin]||['#cfd2dc',c.sym[0]];
   const g=`<span class="mtg" aria-hidden="true">${col[1]}</span><span class="fl">${esc(c.sym)}</span>`;
   if(P.length<2)return `<span class="fi mki" style="--cc:${col[0]}">${g}<b class="mute">${esc(c.msg||'…')}</b></span>`;
-  const ps=P.map(p=>p[1]),lo=Math.min(...ps),hi=Math.max(...ps),t0=P[0][0],t1=P[P.length-1][0],ch=(ps[ps.length-1]/ps[0]-1)*100,up=ch>=0;
-  const step=Math.max(1,Math.floor(P.length/60)),Q=P.filter((p,i)=>i%step===0||i===P.length-1);
-  const d=Q.map((p,i)=>(i?'L':'M')+((p[0]-t0)/(t1-t0||1)*100).toFixed(1)+' '+(hi>lo?(1-(p[1]-lo)/(hi-lo))*100:50).toFixed(1)).join(' ');
-  return `<span class="fi mki" style="--cc:${col[0]}">${g}<b>${fmtc(ps[ps.length-1])}</b><span class="mkc ${up?'up':'down'}">${up?'▲':'▼'} ${Math.abs(ch).toFixed(2)}%</span><svg class="mksp" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="${d}" vector-effect="non-scaling-stroke"/></svg></span>`;
+  const ps=P.map(p=>p[1]),ch=(ps[ps.length-1]/ps[0]-1)*100,up=ch>=0;
+  return `<span class="fi mki" style="--cc:${col[0]}">${g}<b>${fmtc(ps[ps.length-1])}</b><span class="mkc ${up?'up':'down'}">${up?'▲':'▼'} ${Math.abs(ch).toFixed(2)}%</span>${spark(P)}</span>`;
 }
 async function mkRange(r){
   if(r===(mkPend||(mkData&&mkData.range)||settings.crypto_range))return;
@@ -1208,7 +1223,7 @@ document.addEventListener('click',e=>{const t=e.target;
 /* ---- metal charts inside Spot prices: a price line for each metal over a span picked here (settings.metal_range).
    Day and Week come from the spot prices this vault saved; longer spans (or a vault too new to cover the span) are
    COMEX futures from Yahoo Finance, fetched and cached by the server (GET /api/metals/market), and say so. ---- */
-let mmData=null,mmSig='',mmLoading=false,mmPend=null,mmTimer=null,mmErr='';
+/* mmData etc. are declared near the top (the folded Spot row reads mmData from render) */
 const mmWant=()=>mmPend||settings.metal_range||'7d';
 const MMG={gold:'Au',silver:'Ag',platinum:'Pt',palladium:'Pd'};
 const mmCoins=()=>(mmData?mmData.metals:Object.keys(MMG).map(m=>({metal:m,name:META[m][0],pts:[],msg:mmErr||'Loading…'})))
@@ -1229,6 +1244,7 @@ function renderMetals(){
    +`<div class="mkr" role="group" aria-label="Metal chart time span">${MKR.map(x=>`<button type="button" data-mmr="${x[0]}" aria-pressed="${x[0]===r}" aria-label="${x[1]}"><span class="mkl">${x[1]}</span><span class="mks" aria-hidden="true">${x[3]}</span></button>`).join('')}</div>`
    +`<div class="mts${mmPend?' busy':''}">${L.map(c=>mkTile(c,r,'mm')).join('')}</div>`
    +(mmData&&mmData.note?`<p class="ld mknote">${esc(mmData.note)}</p>`:'')+(mmErr&&mmData?`<p class="ld errmsg" style="margin-top:8px">${esc(mmErr)}</p>`:'');
+  drawSpotSum();
 }
 async function mmRange(r){
   if(r===(mmPend||(mmData&&mmData.range)||settings.metal_range))return;

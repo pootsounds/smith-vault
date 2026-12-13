@@ -390,6 +390,8 @@ dialog textarea{resize:vertical;font:13px ui-monospace,Menlo,Consolas,monospace;
 .mkc{font:600 11px var(--sans)}.mkc.up{color:var(--up)}.mkc.down{color:var(--down)}
 .mksp{width:54px;height:20px;overflow:visible}
 .mksp path{fill:none;stroke:var(--cs);stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round;filter:drop-shadow(0 0 3px color-mix(in srgb,var(--cc) 50%,transparent))}
+.spi{--cs:var(--cc)}.spi .mksp{width:44px;flex:0 0 auto}
+:root[data-theme="light"] .spi{--cs:color-mix(in srgb,var(--cc) 62%,#000)}
 @media (max-width:640px){
   .fsec.folded .fsum{gap:6px}
   .fi{padding:6px 11px;gap:6px}.fi b{font-size:13px}
@@ -397,5 +399,6 @@ dialog textarea{resize:vertical;font:13px ui-monospace,Menlo,Consolas,monospace;
   #mkt.folded .fi,#gch.folded .fi{justify-content:space-between;border-radius:10px}
   #mkt.folded .fi.rat,#mkt.folded .fi.warn,#gch.folded .fi.tot{grid-column:1/-1}
   .mksum{flex-direction:column}.mki{border-radius:12px}.mki b{margin-left:auto}.mksp{width:64px}
+  #mkt.folded .fsum:has(.spi .mksp){grid-template-columns:minmax(0,1fr)}#mkt.folded .spi b{margin-left:auto}.spi .mksp{width:64px;flex:0 0 auto}
 }
 @media (prefers-reduced-motion:reduce){.fsec.folded .fsum{animation:none}.fold::after{transition:none}}
