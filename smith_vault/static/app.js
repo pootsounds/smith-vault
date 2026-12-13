@@ -60,7 +60,7 @@ function setSpot(s){spotInfo=s;spot=Object.assign({},s.prices);spotTs=s.as_of}
 function applyState(s){
   applyBrand(s.settings.owner_name);rev=s.rev;ver=s.version;items=s.items;gp=s.gp||{};typeImg=s.typeImg||{};setSpot(s.spot);settings=s.settings;canUpdate=!!s.update.enabled;authInfo=s.auth||{mode:'none',username:''};
   if(s.settings.look&&!lookBusy){const was=JSON.stringify(lookOf());setLook(s.settings.look);if(JSON.stringify(lookOf())!==was)applyFont()}
-  mkSync();
+  mkSync();mmSync();
   if(Array.isArray(s.settings.fold)&&!foldBusy){folded=new Set(s.settings.fold);try{localStorage.setItem('vault-fold',JSON.stringify(s.settings.fold))}catch(e){}}
   snap=snapOf();gpSnap=JSON.stringify(gp);tiSnap=JSON.stringify(typeImg);
   items.forEach(i=>{if(i.kind==='coin'&&!i.year){const r=ymOf(i.series);if(r){i.year=r[0];i.mint=r[1]}}});
@@ -1148,16 +1148,16 @@ async function loadMarket(){
 }
 const fmtc=v=>v>=1?'$'+v.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):'$'+(+v.toPrecision(4)).toString();
 const mkWhen=(t,r)=>new Date(t*1000).toLocaleString('en-US',r==='1d'||r==='7d'?{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}:{month:'short',day:'numeric',year:'numeric'});
-function mkTile(c,r){
-  const P=c.pts||[],col=MKC[c.coin]||['#cfd2dc',c.sym[0]];
+function mkTile(c,r,ds='mk'){
+  const P=c.pts||[],col=c.col||MKC[c.coin]||['#cfd2dc',c.sym[0]];
   const head=`<div class="mth"><span class="mtg" aria-hidden="true">${col[1]}</span><span class="mtn"><b>${esc(c.name)}</b><small>${esc(c.sym)}</small></span>`;
   if(P.length<2)return `<article class="mt" style="--cc:${col[0]}">${head}</div><p class="mtx">${esc(c.msg||'No prices yet.')}</p></article>`;
   const ps=P.map(p=>p[1]),lo=Math.min(...ps),hi=Math.max(...ps),t0=P[0][0],t1=P[P.length-1][0],first=ps[0],last=ps[ps.length-1];
   const pad=(hi-lo)*.12||hi*.01,y0=lo-pad,y1=hi+pad,X=t=>(t-t0)/(t1-t0||1)*MKX,Y=v=>(1-(v-y0)/(y1-y0))*100;
   const line=P.map((p,i)=>(i?'L':'M')+X(p[0]).toFixed(2)+' '+Y(p[1]).toFixed(2)).join(' ');
   const ch=(last/first-1)*100,up=ch>=0,base=Y(first).toFixed(2);
-  return `<article class="mt" style="--cc:${col[0]}" data-mk="${c.coin}">${head}<span class="mtc ${up?'up':'down'}" aria-label="${up?'Up':'Down'} ${Math.abs(ch).toFixed(2)} percent over the ${MKR.find(x=>x[0]===r)[2]}">${up?'▲':'▼'} ${Math.abs(ch).toFixed(2)}%</span></div>`
-   +`<div class="mtp" data-p>${fmtc(last)}</div><div class="mtd" data-d>${c.msg?`<span class="warn">${esc(c.msg)}</span>`:'Now'}</div>`
+  return `<article class="mt" style="--cc:${col[0]}" data-${ds}="${c.coin}">${head}<span class="mtc ${up?'up':'down'}" aria-label="${up?'Up':'Down'} ${Math.abs(ch).toFixed(2)} percent over the ${MKR.find(x=>x[0]===r)[2]}">${up?'▲':'▼'} ${Math.abs(ch).toFixed(2)}%</span></div>`
+   +`<div class="mtp" data-p>${fmtc(last)}</div><div class="mtd" data-d>${c.msg?`<span class="warn">${esc(c.msg)}</span>`:esc(c.now||'Now')}</div>`
    +`<div class="mtw" role="img" aria-label="${esc(c.name)} price over the ${MKR.find(x=>x[0]===r)[2]}, from ${fmtc(first)} to ${fmtc(last)}, low ${fmtc(lo)}, high ${fmtc(hi)}"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="mg-${c.coin}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--cs);stop-opacity:.34"/><stop offset=".7" style="stop-color:var(--cs);stop-opacity:.06"/><stop offset="1" style="stop-color:var(--cs);stop-opacity:0"/></linearGradient></defs>`
    +`<line x1="0" x2="100" y1="${base}" y2="${base}" class="mtb" vector-effect="non-scaling-stroke"/><path d="${line} L${MKX} 100 L0 100 Z" fill="url(#mg-${c.coin})"/><path d="${line}" class="mtl" vector-effect="non-scaling-stroke"/></svg>`
    +`<i class="mtv" hidden></i><i class="mtdot" style="left:${X(t1).toFixed(2)}%;top:${Y(last).toFixed(2)}%"></i></div>`
@@ -1205,18 +1205,51 @@ document.addEventListener('click',e=>{const t=e.target;
   const c=t.closest&&t.closest('[data-mkc]');if(c){mkToggle(c.dataset.mkc);return}
   if(t.id==='mkPick'){drawData();$('ddlg').showModal();const s=$('cryui');if(s&&s.scrollIntoView)s.scrollIntoView({block:'start'})}
 });
+/* ---- metal charts inside Spot prices: a price line for each metal over a span picked here (settings.metal_range).
+   Day and Week come from the spot prices this vault saved; longer spans (or a vault too new to cover the span) are
+   COMEX futures from Yahoo Finance, fetched and cached by the server (GET /api/metals/market), and say so. ---- */
+let mmData=null,mmSig='',mmLoading=false,mmPend=null,mmTimer=null,mmErr='';
+const mmWant=()=>mmPend||settings.metal_range||'7d';
+const MMG={gold:'Au',silver:'Ag',platinum:'Pt',palladium:'Pd'};
+const mmCoins=()=>(mmData?mmData.metals:Object.keys(MMG).map(m=>({metal:m,name:META[m][0],pts:[],msg:mmErr||'Loading…'})))
+  .map(m=>({...m,coin:m.metal,sym:m.src==='yahoo'?'Futures':'Spot',col:[META[m.metal][1],MMG[m.metal]],now:m.src==='yahoo'?'Latest futures price':'Now'}));
+function mmSync(){if(mmPend||mmLoading)return;if(mmWant()!==mmSig)loadMetals()}
+async function loadMetals(){
+  mmLoading=true;const want=mmWant();renderMetals();
+  try{mmData=await api('GET','/api/metals/market');mmErr='';mmSig=mmData.range}
+  catch(e){mmErr=e.message;mmSig=want}
+  mmLoading=false;renderMetals();
+  if(!mmTimer)mmTimer=setInterval(()=>{if(!document.hidden&&!mmPend&&!mmLoading&&!document.querySelector('#mmk .mt.scrub'))loadMetals()},60000);
+}
+function renderMetals(){
+  const el=$('mmk');if(!el)return;
+  const r=mmPend||(mmData&&mmData.range)||settings.metal_range||'7d',L=mmCoins();
+  const newest=mmData?Math.max(0,...mmData.metals.map(m=>m.ts||0)):0;
+  el.innerHTML=`<div class="mmh"><h3>Price over time</h3><small>${MKR.find(x=>x[0]===r)[2]}${newest?' · updated '+ago(Math.max(0,Math.round((Date.now()/1000-newest)/60))):''}</small></div>`
+   +`<div class="mkr" role="group" aria-label="Metal chart time span">${MKR.map(x=>`<button type="button" data-mmr="${x[0]}" aria-pressed="${x[0]===r}" aria-label="${x[1]}"><span class="mkl">${x[1]}</span><span class="mks" aria-hidden="true">${x[3]}</span></button>`).join('')}</div>`
+   +`<div class="mts${mmPend?' busy':''}">${L.map(c=>mkTile(c,r,'mm')).join('')}</div>`
+   +(mmData&&mmData.note?`<p class="ld mknote">${esc(mmData.note)}</p>`:'')+(mmErr&&mmData?`<p class="ld errmsg" style="margin-top:8px">${esc(mmErr)}</p>`:'');
+}
+async function mmRange(r){
+  if(r===(mmPend||(mmData&&mmData.range)||settings.metal_range))return;
+  mmPend=r;renderMetals();
+  try{settings=await api('PUT','/api/settings',{metal_range:r});mmPend=null;await loadMetals()}
+  catch(e){mmPend=null;mmErr=e.message;renderMetals()}
+}
+document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-mmr]');if(b)mmRange(b.dataset.mmr)});
 /* touch or hover a line to read the price at that moment */
 function mkScrub(e,end){
   const w=e.target.closest&&e.target.closest('.mtw');if(!w)return;
-  const tile=w.closest('.mt'),c=mkData&&mkData.coins.find(x=>x.coin===tile.dataset.mk);if(!c||(c.pts||[]).length<2)return;
+  const tile=w.closest('.mt'),D=tile.dataset.mm?mmCoins():mkData?mkData.coins:[],rg=tile.dataset.mm?mmData&&mmData.range:mkData&&mkData.range;
+  const c=D.find(x=>x.coin===(tile.dataset.mm||tile.dataset.mk));if(!c||(c.pts||[]).length<2)return;
   const P=c.pts,v=tile.querySelector('.mtv'),dot=tile.querySelector('.mtdot'),ps=P.map(p=>p[1]),lo=Math.min(...ps),hi=Math.max(...ps),pad=(hi-lo)*.12||hi*.01;
   const pick=p=>{const t0=P[0][0],t1=P[P.length-1][0];return [(p[0]-t0)/(t1-t0||1)*MKX,(1-(p[1]-(lo-pad))/((hi+pad)-(lo-pad)))*100]};
-  if(end){tile.classList.remove('scrub');v.hidden=true;const [x,y]=pick(P[P.length-1]);dot.style.left=x+'%';dot.style.top=y+'%';tile.querySelector('[data-p]').textContent=fmtc(P[P.length-1][1]);tile.querySelector('[data-d]').innerHTML=c.msg?`<span class="warn">${esc(c.msg)}</span>`:'Now';return}
+  if(end){tile.classList.remove('scrub');v.hidden=true;const [x,y]=pick(P[P.length-1]);dot.style.left=x+'%';dot.style.top=y+'%';tile.querySelector('[data-p]').textContent=fmtc(P[P.length-1][1]);tile.querySelector('[data-d]').innerHTML=c.msg?`<span class="warn">${esc(c.msg)}</span>`:esc(c.now||'Now');return}
   const b=w.getBoundingClientRect(),f=Math.max(0,Math.min(1,(e.clientX-b.left)/(b.width*MKX/100))),t=P[0][0]+f*(P[P.length-1][0]-P[0][0]);
   let p=P[0];for(const q of P){if(Math.abs(q[0]-t)<Math.abs(p[0]-t))p=q}
   const [x,y]=pick(p);tile.classList.add('scrub');v.hidden=false;v.style.left=x+'%';dot.style.left=x+'%';dot.style.top=y+'%';
   const ch=(p[1]/P[0][1]-1)*100;
-  tile.querySelector('[data-p]').textContent=fmtc(p[1]);tile.querySelector('[data-d]').innerHTML=esc(mkWhen(p[0],mkData.range))+` · <span class="${ch>=0?'up':'down'}">${ch>=0?'+':'−'}${Math.abs(ch).toFixed(2)}%</span>`;
+  tile.querySelector('[data-p]').textContent=fmtc(p[1]);tile.querySelector('[data-d]').innerHTML=esc(mkWhen(p[0],rg))+` · <span class="${ch>=0?'up':'down'}">${ch>=0?'+':'−'}${Math.abs(ch).toFixed(2)}%</span>`;
 }
 document.addEventListener('pointermove',e=>mkScrub(e,false));
 document.addEventListener('pointerdown',e=>mkScrub(e,false));

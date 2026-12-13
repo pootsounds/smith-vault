@@ -8,7 +8,7 @@ from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from . import auth, crypto, db, logo, market, media, numista, sanitize, spot, update
+from . import auth, crypto, db, logo, market, media, metals, numista, sanitize, spot, update
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
@@ -124,6 +124,7 @@ def settings_info():
     return {"images_policy": numista.images_policy(), "numista": numista.status(), "owner_name": owner_name(),
             "look": db.get_json("look", None), "crypto_sec": crypto.every(), "crypto_src": crypto.source(),
             "crypto_ts": crypto.last_ts(), "crypto_watch": market.watch(), "crypto_range": market.rng(),
+            "metal_range": metals.rng(),
             "fold": fold(), "market_coins": [[k, v[0], v[1]] for k, v in market.COINS.items()]}
 
 
@@ -289,6 +290,12 @@ def api_settings_put(h, q, body):
         with db.conn() as c:
             c.execute("insert or replace into settings values ('crypto_range',?)", (d["crypto_range"],))
             db.bump(c)
+    if "metal_range" in d:
+        if not isinstance(d["metal_range"], str) or d["metal_range"] not in metals.RANGES:
+            raise ValueError("Pick one of the listed time spans.")
+        with db.conn() as c:
+            c.execute("insert or replace into settings values ('metal_range',?)", (d["metal_range"],))
+            db.bump(c)
     if "fold" in d:
         f = d["fold"]
         if not isinstance(f, list) or len(f) > len(FOLDS) or any(not isinstance(k, str) or k not in FOLDS for k in f) \
@@ -355,6 +362,10 @@ def api_crypto_market(h, q, body):
     return market.market()
 
 
+def api_metals_market(h, q, body):
+    return metals.market()
+
+
 def api_spot(h, q, body):
     return spot.latest()
 
@@ -402,6 +413,7 @@ ROUTES = {
     ("GET", "/api/numista/search"): (api_n_search, 0), ("GET", "/api/numista/type"): (api_n_type, 0), ("POST", "/api/numista/attach"): (api_n_attach, 20_000), ("POST", "/api/logo"): (api_logo, 2_000),
     ("POST", "/api/numista/recheck"): (api_n_recheck, 0), ("POST", "/api/numista/prices"): (api_n_prices, 0),
     ("POST", "/api/crypto/refresh"): (api_crypto_refresh, 2_000), ("GET", "/api/crypto/market"): (api_crypto_market, 0),
+    ("GET", "/api/metals/market"): (api_metals_market, 0),
     ("GET", "/api/spot"): (api_spot, 0), ("POST", "/api/spot/refresh"): (api_spot_refresh, 0),
     ("PUT", "/api/spot/manual"): (api_spot_manual, 20_000), ("GET", "/api/spot/providers"): (api_spot_providers, 0),
     ("PUT", "/api/spot/provider"): (api_spot_provider, 50_000),

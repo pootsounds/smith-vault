@@ -26,6 +26,14 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
       r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ src: s.crypto_src, src_name: s.crypto_src, range: s.crypto_range, coins }) });
     });
     page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    // metal charts: answered here too (Yahoo is never reached from a test); Day and Week say "vault", longer "yahoo"
+    await page.route('**/api/metals/market', async r => {
+      const st = await (await ctx.request.get(base + '/api/state')).json(), rg = st.settings.metal_range, now = Math.floor(Date.now() / 1000);
+      const src = rg === '1d' || rg === '7d' ? 'vault' : 'yahoo', b0 = { gold: 3700, silver: 44, platinum: 1290, palladium: 910 };
+      const metals = Object.keys(b0).map((m, k) => ({ metal: m, name: m[0].toUpperCase() + m.slice(1), src, ts: now, msg: '',
+        pts: Array.from({ length: 60 }, (_, i) => [now - (59 - i) * 3600, +(b0[m] * (1 + 0.03 * Math.sin(i / 7 + k) + i / 3000)).toFixed(4)]) }));
+      r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ range: rg, metals, note: src === 'yahoo' ? 'Month and longer are COMEX futures prices from Yahoo Finance.' : 'From the spot prices this vault saved.' }) });
+    });
     page.on('pageerror', e => errors.push('pageerror ' + e.message));
     page.on('dialog', d => d.accept());
     await page.goto(base + '/');
@@ -197,6 +205,21 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('touching a line reads an earlier price', (await p.textContent('#cmk .mt [data-p]')) !== pNow && !!(await p.$('#cmk .mt.scrub')) && !/Now/.test(await p.textContent('#cmk .mt [data-d]')));
     await p.mouse.move(3, 3); await p.waitForTimeout(150);
     ok('leaving the line shows the latest price again', (await p.textContent('#cmk .mt [data-p]')) === pNow);
+    // metal charts inside Spot prices: four lines, own time span, futures label on Month and longer
+    await p.waitForSelector('#mmk .mt[data-mm]');
+    ok('spot prices show a chart for each metal', (await p.locator('#mmk .mt[data-mm]').count()) === 4 && (await p.locator('#mmk .mtl').count()) === 4 && /Palladium/.test(await p.textContent('#mmk')));
+    ok('metal week chart is labelled spot', /past week/.test(await p.textContent('#mmk .mmh')) && /Spot/.test(await p.textContent('#mmk .mt .mtn')) && !/futures/i.test(await p.textContent('#mmk .mts')));
+    await p.click('[data-mmr="1y"]'); await p.waitForFunction(() => document.querySelector('[data-mmr="1y"]').getAttribute('aria-pressed') === 'true' && !document.querySelector('#mmk .mts.busy'));
+    ok('metal year chart says it is futures', /past year/.test(await p.textContent('#mmk .mmh')) && /Futures/.test(await p.textContent('#mmk .mt .mtn')) && /Latest futures price/.test(await p.textContent('#mmk .mt [data-d]')) && /COMEX/.test(await p.textContent('#mmk')));
+    const stM = await (await ctx.request.get(base + '/api/state')).json();
+    ok('metal time span is saved on its own', stM.settings.metal_range === '1y' && stM.settings.crypto_range === '30d', stM.settings.metal_range + ' ' + stM.settings.crypto_range);
+    await p.$eval('#mmk', e => e.scrollIntoView({ block: 'center' })); await p.waitForTimeout(100);
+    const mNow = await p.textContent('#mmk .mt [data-p]'), mb = await (await p.$('#mmk .mtw')).boundingBox();
+    await p.mouse.move(mb.x + mb.width * 0.3, mb.y + mb.height / 2); await p.waitForTimeout(150);
+    ok('touching a metal line reads an earlier price', (await p.textContent('#mmk .mt [data-p]')) !== mNow && !!(await p.$('#mmk .mt.scrub')) && /%/.test(await p.textContent('#mmk .mt [data-d]')));
+    await p.mouse.move(3, 3); await p.waitForTimeout(150);
+    ok('leaving the metal line shows the latest price again', (await p.textContent('#mmk .mt [data-p]')) === mNow && /Latest futures price/.test(await p.textContent('#mmk .mt [data-d]')));
+    await p.click('[data-mmr="7d"]'); await p.waitForFunction(() => document.querySelector('[data-mmr="7d"]').getAttribute('aria-pressed') === 'true' && !document.querySelector('#mmk .mts.busy'));
     await p.click('#mkPick'); await p.waitForSelector('#cryui [data-mkc]');
     ok('Choose coins opens the menu crypto section', await p.$eval('#ddlg', d => d.open));
     for (const c of ['btc', 'ltc', 'sol']) { await p.click(`[data-mkc="${c}"]`); await p.waitForTimeout(300); }
@@ -211,7 +234,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.waitForSelector('#cmk .mt[data-mk]');
     for (const k of ['spot', 'cmk', 'gch']) await p.click(`[data-fold="${k}"]`);
     await p.waitForTimeout(600);
-    ok('folded sections hide their full view', !(await p.isVisible('#spot')) && !(await p.isVisible('#cmk .mts')) && !(await p.isVisible('#gch .glr')));
+    ok('folded sections hide their full view', !(await p.isVisible('#spot')) && !(await p.isVisible('#mmk .mts')) && !(await p.isVisible('#cmk .mts')) && !(await p.isVisible('#gch .glr')));
     ok('folded spot shows every metal price', (await p.locator('#mkt .fsum .fi').count()) >= 4 && /Gold/.test(await p.textContent('#mkt .fsum')) && await p.isVisible('#mkt .fsum'));
     ok('folded crypto shows each coin with price and change', (await p.locator('#cmk .fsum .mki').count()) === 3 && /%/.test(await p.textContent('#cmk .fsum')) && (await p.locator('#cmk .fsum .mksp').count()) === 3);
     ok('folded gain or loss shows the total', /Total vault/.test(await p.textContent('#gch .fsum')) && await p.isVisible('#gch .fsum'));
