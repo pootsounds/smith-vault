@@ -238,6 +238,11 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.click('[data-t="crypto"]');
     ok('Crypto tab shows only crypto', !!(await p.$('[data-cy]')) && !(await p.$('#grid .card')));
     await p.click('[data-t="all"]');
+    // clicking the body of a crypto card opens only its own form; Cancel must leave no empty item dialog behind
+    await p.click('article.crycard .row'); await p.waitForTimeout(150);
+    ok('crypto card body opens the crypto form only', !(await p.$eval('#idlg', d => d.open)) && await p.isVisible('#ccancel'));
+    await p.click('#ccancel'); await p.waitForTimeout(150);
+    ok('cancelling the crypto form leaves no dialog open', await p.evaluate(() => !document.querySelector('dialog[open]')));
     await p.click('button.open[data-cy]'); await p.click('#cdel'); await p.fill('#rtype', 'remove'); await p.click('#rgo'); await p.waitForTimeout(400);
     ok('crypto wallet can be removed', !(await p.$('[data-cy]')));
     await p.unroute('**/api/crypto/refresh');

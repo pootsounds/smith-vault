@@ -345,7 +345,7 @@ document.addEventListener('click',e=>{
   if(t.id==='rgo')doRemove();
   const gb=t.closest('[data-group]');if(gb){detail(gb.dataset.group,'group');if(!$('idlg').open)$('idlg').showModal()}
   const en=t.closest('[data-entry]');if(en)detail(en.dataset.entry,'entry');
-  const cd=t.closest('.card');if(cd&&!cd.dataset.k&&!t.closest('button,a')){detail(cd.dataset.id,'group');if(!$('idlg').open)$('idlg').showModal()}
+  const cd=t.closest('.card');if(cd&&!cd.dataset.k&&!cd.dataset.cy&&!t.closest('button,a')){detail(cd.dataset.id,'group');if(!$('idlg').open)$('idlg').showModal()}
   if(t.id==='iclose')$('idlg').close();
   if(t.dataset.idel)askRemove(t.dataset.idel);
   if(t.dataset.t){tab=t.dataset.t;render()}
