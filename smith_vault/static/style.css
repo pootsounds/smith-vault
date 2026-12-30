@@ -4,6 +4,7 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 @media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--ongold:#fff;--stock:#2f7d6d;--crypto:#a8601a;--bg:#f4f0e6;--panel:#fffdf7;--line:#ddd3bc;--text:#2a2619;--mute:#76705f;--gold:#926c1c;--gold2:#6b4f12;--silver:#6c727c;--plat:#2f6fb0;--pall:#7a4fc0;--paper:#b4532a;--up:#3f7d55;--down:#b0303f;color-scheme:light}}
 :root[data-theme="dark"]{color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html.nozoom{touch-action:pan-x pan-y}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:400 15px/1.5 var(--sans)}
 .wrap{max-width:980px;margin:0 auto;padding:20px 18px 80px}

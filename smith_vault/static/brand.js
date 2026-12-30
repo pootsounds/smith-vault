@@ -16,4 +16,15 @@
   window.applyBrand = apply;
   var cached = ''; try { cached = localStorage.getItem('vault-name') || ''; } catch (e) {}
   if (cached) apply(cached);
+
+  /* Opened from the iPhone or iPad Home Screen: no pinch, double-tap or tap-in-a-box zoom, like a normal app.
+     navigator.standalone exists only on iOS; in a browser tab zoom keeps working. */
+  if (navigator.standalone === true) {
+    var v = document.querySelector('meta[name="viewport"]');
+    if (v) v.setAttribute('content', v.getAttribute('content') + ', maximum-scale=1, user-scalable=no');
+    document.documentElement.classList.add('nozoom');
+    ['gesturestart', 'gesturechange'].forEach(function (n) {
+      document.addEventListener(n, function (e) { e.preventDefault(); }, { passive: false });
+    });
+  }
 })();

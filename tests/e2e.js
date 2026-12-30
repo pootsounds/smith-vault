@@ -457,6 +457,16 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     const mp = await open(m); ok('phone sign-in page and app both use the new name', (await mp.textContent('.bar .bn')) === 'Vanderbilt-Smythe Vault'); await mp.waitForTimeout(400);
     await mp.click('#menuBtn'); await mp.screenshot({ path: path.join(os.tmpdir(), 'sv-mobile.png'), fullPage: false });
     ok('no horizontal scroll on a phone', await mp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1));
+    // zoom is off only when opened from the iPhone Home Screen
+    const zoom = pg => pg.evaluate(() => { const e = new Event('gesturestart', { bubbles: true, cancelable: true }); document.body.dispatchEvent(e);
+      return { vp: document.querySelector('meta[name="viewport"]').content, ta: getComputedStyle(document.documentElement).touchAction, stopped: e.defaultPrevented }; });
+    const z0 = await zoom(mp); ok('zoom still works in a browser tab', !/user-scalable/.test(z0.vp) && z0.ta === 'auto' && !z0.stopped, JSON.stringify(z0));
+    await m.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    const so = await browser.newContext({ viewport: { width: 390, height: 844 } }); // signed out, so it stays on the sign-in page
+    await so.addInitScript(() => Object.defineProperty(navigator, 'standalone', { value: true }));
+    const sp = await so.newPage(); await sp.goto(base + '/signin'); await sp.waitForSelector('#go:visible'); await mp.goto(base + '/');
+    for (const [u, pg] of [['app', mp], ['sign-in page', sp]]) {
+      const z = await zoom(pg); ok('zoom is off in the Home Screen ' + u, /maximum-scale=1, user-scalable=no/.test(z.vp) && z.ta === 'pan-x pan-y' && z.stopped, JSON.stringify(z)); }
     const csp = errors.filter(e => /Content Security Policy|Refused to/.test(e));
     ok('no CSP violations', csp.length === 0, csp.join(' | '));
     const other = errors.filter(e => !/Content Security Policy|Refused to|fonts\.g|net::ERR|Failed to load resource/.test(e));
