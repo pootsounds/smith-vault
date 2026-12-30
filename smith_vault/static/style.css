@@ -109,6 +109,8 @@ dialog input,dialog select,dialog textarea{width:100%;margin-top:4px;padding:9px
 [data-art=corner] .art{display:block;width:190px;height:190px;right:-95px;bottom:-95px;border-radius:50%;opacity:.4;box-shadow:0 0 0 2px var(--c);-webkit-mask-image:radial-gradient(circle,#000 40%,rgba(0,0,0,.3) 100%);mask-image:radial-gradient(circle,#000 40%,rgba(0,0,0,.3) 100%)}
 /* watermark and fade are sized from the card's height, so the whole coin shows and stays round (cut off top and bottom it looked squat) */
 [data-art=mark] .art{display:block;top:8px;bottom:8px;right:12px;aspect-ratio:1;border-radius:50%;opacity:.16;filter:grayscale(1)}
+/* side watermark: the same faint look, slid a fifth of its width past the card's right edge so about 80 percent shows */
+[data-art=side] .art{display:block;top:4px;bottom:4px;right:0;aspect-ratio:1;border-radius:50%;opacity:.16;filter:grayscale(1);transform:translateX(20%)}
 [data-art=medal] .art{display:block;width:72px;height:72px;right:16px;bottom:42px;border-radius:50%;z-index:-1;opacity:.28;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
 [data-art=medal] .row{padding-right:84px;flex-wrap:wrap;gap:0 10px}
 [data-art=fade] .art{display:block;top:0;bottom:0;right:0;aspect-ratio:1;opacity:.3;-webkit-mask-image:linear-gradient(to right,transparent,#000 75%);mask-image:linear-gradient(to right,transparent,#000 75%)}
@@ -245,11 +247,13 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 .iimg.bar,.thumb.bar{height:calc(84px / var(--ar,1.667));border-radius:9px;align-self:center}
 [data-art=corner] .art.bar{height:calc(190px / var(--ar,1.667));bottom:calc(-95px / var(--ar,1.667));border-radius:12px}
 [data-art=mark] .art.bar{top:50%;bottom:auto;width:min(62%,230px,calc(142px * var(--ar,1.667)));aspect-ratio:var(--ar,1.667);transform:translateY(-50%);border-radius:14px}
+[data-art=side] .art.bar{top:50%;bottom:auto;width:min(68%,250px,calc(150px * var(--ar,1.667)));aspect-ratio:var(--ar,1.667);transform:translate(20%,-50%);border-radius:14px}
 [data-art=fade] .art.bar{width:62%;aspect-ratio:auto}
 [data-art=medal] .art.bar{width:98px;height:calc(98px / var(--ar,1.667));border-radius:9px;right:12px;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
 .iimg.tall,.thumb.tall{flex:0 0 auto;height:84px;width:calc(84px * var(--ar,.64));border-radius:9px;align-self:center}
 [data-art=corner] .art.tall{height:190px;width:calc(190px * var(--ar,.64));right:calc(-95px * var(--ar,.64));bottom:-95px;border-radius:12px}
 [data-art=mark] .art.tall{aspect-ratio:var(--ar,.64);border-radius:14px}
+[data-art=side] .art.tall{aspect-ratio:var(--ar,.64);border-radius:14px}
 [data-art=fade] .art.tall{aspect-ratio:var(--ar,.64)}
 [data-art=medal] .art.tall{height:92px;width:calc(92px * var(--ar,.64));bottom:34px;border-radius:9px;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
 
@@ -305,7 +309,7 @@ dialog textarea{resize:vertical;font:13px ui-monospace,Menlo,Consolas,monospace;
 .updbar button:disabled{opacity:.6;cursor:default}
 /* an evened-out company logo is one quiet tone already, so it can show a little stronger than a photo */
 [data-art=corner] .stkcard .art.logo{opacity:.6}
-[data-art=mark] .stkcard .art.logo{opacity:.24;filter:none}
+[data-art=mark] .stkcard .art.logo,[data-art=side] .stkcard .art.logo{opacity:.24;filter:none}
 [data-art=medal] .stkcard .art.logo{opacity:.65}
 [data-art=fade] .stkcard .art.logo{opacity:.5}
 

@@ -199,7 +199,7 @@ def type_images(d, img_fn=media.normalize):
     return out
 
 
-ART_STYLES = ("mark", "corner", "medal", "fade", "off")
+ART_STYLES = ("mark", "side", "corner", "medal", "fade", "off")
 LOGO_TONES = ("tone", "gray", "orig")
 
 

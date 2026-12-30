@@ -378,8 +378,14 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
       const good = ['mark', 'fade'].every(s => { document.documentElement.dataset.art = s; const a = [...document.querySelectorAll('.card .art:not(.bar):not(.tall)')].filter(x => x.offsetHeight);
         return a.length && a.every(x => Math.abs(x.offsetWidth - x.offsetHeight) <= 1 && x.offsetTop >= 0 && x.offsetTop + x.offsetHeight <= x.parentNode.clientHeight + 1) });
       document.documentElement.dataset.art = was; return good }));
+    ok('side watermark shows about 80 percent of a round coin, cut only by the right edge', await p.evaluate(() => { const was = document.documentElement.dataset.art; document.documentElement.dataset.art = 'side';
+      const a = [...document.querySelectorAll('.card .art')].filter(x => x.offsetHeight), good = a.length && a.every(x => { const r = x.getBoundingClientRect(), c = x.parentNode.getBoundingClientRect(), seen = (c.right - r.left) / r.width;
+        return seen > .77 && seen < .83 && r.top >= c.top && r.bottom <= c.bottom + 1 && (x.matches('.bar,.tall') || Math.abs(r.width - r.height) <= 1) });
+      document.documentElement.dataset.art = was; return good }));
+    await p.click('#arts [data-a="1"]'); await p.waitForFunction(() => settings.look && settings.look.art === 'side');
+    ok('side watermark is saved on the server', (await (await ctx.request.get(base + '/api/state')).json()).settings.look.art === 'side');
     ok('older saved positions keep their style', await p.evaluate(() => { setLook({ p: 0, s: 0, n: 0, a: 0, l: 'tone' }); const r = ART[ai][1] === 'corner'; setLook({ p: 0, s: 0, n: 0, a: 1, l: 'tone' }); return r && ART[ai][1] === 'mark' }));
-    await p.click('#arts [data-a="3"]'); await p.click('#pals [data-p="2"]');
+    await p.click('#arts [data-a="4"]'); await p.click('#pals [data-p="2"]');
     await p.waitForFunction(() => settings.look && settings.look.art === 'fade' && settings.look.p === 2);
     ok('appearance is saved on the server', (await (await ctx.request.get(base + '/api/state')).json()).settings.look.art === 'fade');
     ok('a bad appearance choice is refused', (await ctx.request.put(base + '/api/settings', { headers: { 'X-SV': '1', Origin: base }, data: { look: { p: 0, s: 0, n: 0, art: 'nope', l: 'tone' } } })).status() === 400);
