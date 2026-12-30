@@ -146,7 +146,6 @@ function render(){
   }).join('')+(()=>{const d=gtot,s=d>=0?'g':'l';return `<div class="glr tot" role="img" aria-label="Total vault: ${d>=0?'gain':'loss'} of ${usd(Math.abs(d))}"><span class="nm">Total vault</span><div class="glt">${Math.round(d)===0?'':`<i class="glb ${s}" style="width:${Math.abs(d)/mx*50}%"></i>`}</div><span class="amt ${d>=0?'up':'down'}">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div>`})()+`<div class="glax" aria-hidden="true"><span></span><span><span>Loss</span><span>Gain</span></span><span></span></div>`;
   const opts=[['all','All'],['gold','Gold'],['silver','Silver'],['platinum','Platinum'],['paper','Numismatic'],['stock','Private stock'],['crypto','Crypto']];
   $('tabs').innerHTML=opts.map(o=>`<button type="button" aria-pressed="${tab===o[0]}" data-t="${o[0]}">${o[1]}</button>`).join('');
-  $('acts').innerHTML=`<button type="button" id="gpBtn">Grade prices</button><button type="button" class="add" id="addBtn">Add item</button>`;
   drawSpotSum();
   renderStock();renderCrypto();renderGrid();renderSold();drawPriv();applyFold();
 }
@@ -222,13 +221,17 @@ function groupsOf(list){
   const cmp={value:(a,b)=>sumVal(b)-sumVal(a),gain:(a,b)=>gn(b)-gn(a),loss:(a,b)=>gn(a)-gn(b),name:(a,b)=>groupName(a[0]).localeCompare(groupName(b[0])),recent:(a,b)=>newest(b)-newest(a)}[sortBy]||((a,b)=>sumVal(b)-sumVal(a));
   return [...m.values()].sort(cmp);
 }
-const SECS=[['Bullion','products',i=>i.kind==='bullion'],['Coins','types',i=>i.kind==='coin'],['Paper currency','types',i=>i.kind==='note']];
+/* label, noun, which items, kind the add button starts with, its words, text while empty */
+const SECS=[['Bullion','products',i=>i.kind==='bullion','bullion','Add bullion','Coins, bars and rounds valued by their metal. Use the Add bullion button.'],
+  ['Coins','types',i=>i.kind==='coin','coin','Add coin','Classic US coins, worth your own grade price or their silver, whichever is higher. Use the Add coin button.'],
+  ['Paper currency','types',i=>i.kind==='note','note','Add currency','Notes and certificates, worth the value you enter. Use the Add currency button.']];
+/* Every section the current tab covers is shown even while empty, so its add button is always there; a search hides the ones without a match. */
 function sectionsHtml(list){
-  if(!list.length)return `<div class="empty">Nothing here yet. Add your first piece to start tracking its value.</div>`;
-  return SECS.map(([label,noun,fn])=>{
-    const part=list.filter(fn);if(!part.length)return '';
+  return SECS.map(([label,noun,fn,kind,add,none])=>{
+    const part=list.filter(fn);
+    if(!part.length&&(qstr||(tab!=='all'&&(tab==='paper')===(kind==='bullion'))))return '';
     const gs=groupsOf(part),pcs=part.reduce((a,x)=>a+(x.qty||1),0);
-    return `<section><div class="sech"><h2>${label}<small>${gs.length} ${gs.length===1?noun.replace(/s$/,''):noun}, ${pcs} ${pcs===1?'piece':'pieces'}</small></h2><b>${usd(sumVal(part))}</b></div><div class="grid">${gs.map(groupCard).join('')}</div></section>`;
+    return `<section class="stk"><div class="sech"><h2>${label}<small>${part.length?`${gs.length} ${gs.length===1?noun.replace(/s$/,''):noun}, ${pcs} ${pcs===1?'piece':'pieces'}`:'none yet'}</small></h2><div class="r">${kind==='coin'?'<button type="button" id="gpBtn">Grade prices</button>':''}<button type="button" data-add="${kind}">${add}</button>${part.length?`<b>${usd(sumVal(part))}</b>`:''}</div></div>${part.length?`<div class="grid">${gs.map(groupCard).join('')}</div>`:`<p class="none">${none}</p>`}</section>`;
   }).join('');
 }
 function groupCard(g){
@@ -366,7 +369,7 @@ document.addEventListener('click',e=>{
   if(t.id==='iclose')$('idlg').close();
   if(t.dataset.idel)askRemove(t.dataset.idel);
   if(t.dataset.t){tab=t.dataset.t;render()}
-  if(t.id==='addBtn'){newForm();$('dlg').showModal()}
+  if(t.dataset.add){newForm();$('kind').value=t.dataset.add;if(t.dataset.add==='bullion'&&spot[tab])$('metal').value=tab;toggle();$('dlg').showModal()}
   const fb=t.closest('[data-f]');if(fb){fi=+fb.dataset.f;applyFont();saveLook()}
   const pb=t.closest('[data-p]');if(pb){pi=+pb.dataset.p;applyFont();saveLook()}
   const sb=t.closest('[data-s]');if(sb){si=+sb.dataset.s;fi=FS[si][3];applyFont();saveLook()}

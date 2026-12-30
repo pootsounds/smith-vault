@@ -65,16 +65,23 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('set up and signed in', true);
     ok('no password box sits in the page while nothing needs one', (await p.locator('input[type=password]').count()) === 0);
     ok('password managers are told to leave search alone', (await p.getAttribute('#q', 'data-bwignore')) === 'true' && (await p.getAttribute('#pin', 'data-1p-ignore')) === 'true');
-    ok('empty vault shows first-run message', /Nothing here yet/.test(await p.textContent('#grid')));
+    ok('empty vault still shows each section with its own add button', (await p.locator('#grid .sech [data-add]').count()) === 3 && /none yet/.test(await p.textContent('#grid')) && (await p.locator('.hold button').count()) === 0);
+    ok('Grade prices sits in the Coins section only', (await p.locator('#gpBtn').count()) === 1 && /^Coins/.test(await p.$eval('#gpBtn', b => b.closest('.sech').textContent)));
+    for (const k of ['bullion', 'coin', 'note']) { await p.click(`[data-add="${k}"]`); ok('add button opens the form on ' + k, (await p.inputValue('#kind')) === k); await p.keyboard.press('Escape'); }
+    await p.click('[data-t="gold"]'); await p.click('[data-add="bullion"]');
+    ok('Gold tab shows only Bullion and starts the form on gold', (await p.locator('#grid section').count()) === 1 && (await p.inputValue('#metal')) === 'gold');
+    await p.keyboard.press('Escape'); await p.click('[data-t="paper"]');
+    ok('Numismatic tab shows Coins and Paper currency', (await p.locator('#grid section').count()) === 2);
+    await p.click('[data-t="all"]');
     ok('total is zero', /\$0/.test(await p.textContent('#total')));
     ok('spot status shown', /Starting prices|Add your MetalCharts/.test(await p.textContent('#spstat')), await p.textContent('#spstat'));
 
     // add a bullion item
-    await p.click('#addBtn'); await p.selectOption('#kind', 'bullion');
+    await p.click('[data-add="bullion"]');
     await p.fill('#name', '1 oz Silver Eagle'); await p.selectOption('#metal', 'silver'); await p.fill('#purity', '0.999'); await p.fill('#oz', '1'); await p.fill('#qty', '10'); await p.fill('#cost', '400');
     await p.click('#save');
     // a coin
-    await p.click('#addBtn'); await p.selectOption('#kind', 'coin'); await p.fill('#name', 'Peace'); await p.selectOption('#ctype', { label: 'Peace dollar' });
+    await p.click('[data-add="coin"]'); await p.fill('#name', 'Peace'); await p.selectOption('#ctype', { label: 'Peace dollar' });
     await p.fill('#year', '1923'); await p.fill('#mint', 'S'); await p.fill('#grade', 'MS63'); await p.fill('#value', '85'); await p.fill('#cqty', '2'); await p.fill('#cost', '150');
     await p.click('#save');
     const nv = await p.evaluate(() => [val({kind:'bullion',metal:'silver',oz:1,purity:1,qty:2}), val({kind:'bullion',metal:'silver',oz:1,purity:1,qty:2,nid:5,nprice:{unc:70}}), val({kind:'coin',ctype:'x',asw:.77,value:1,qty:3,nid:5,nprice:{unc:null}})]);
@@ -82,7 +89,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     const nv2 = await p.evaluate(() => [val({kind:'coin',ctype:'x',nid:5,ngrade:'f',nprice:{prices:{f:30,unc:90}},qty:2}), val({kind:'coin',ctype:'x',nid:5,ngrade:'f',nman:12,nprice:{prices:{f:30}},qty:2}), val({kind:'coin',ctype:'x',asw:0,value:4,nid:5,ngrade:'vg',nprice:{prices:{f:30}},qty:1})]);
     ok('Numista condition price, own price first, missing condition falls back', nv2[0] === 60 && nv2[1] === 24 && nv2[2] === 4, JSON.stringify(nv2));
     // a note
-    await p.click('#addBtn'); await p.selectOption('#kind', 'note'); await p.fill('#name', '$5 Silver Certificate'); await p.fill('#series', 'Series 1899'); await p.fill('#grade', 'PMG 30'); await p.fill('#value', '140'); await p.fill('#cost', '95');
+    await p.click('[data-add="note"]'); await p.fill('#name', '$5 Silver Certificate'); await p.fill('#series', 'Series 1899'); await p.fill('#grade', 'PMG 30'); await p.fill('#value', '140'); await p.fill('#cost', '95');
     await p.click('#save');
     await p.waitForTimeout(600);
     ok('three sections rendered', (await p.locator('#grid section').count()) === 3);
@@ -113,7 +120,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     const ctx2 = await browser.newContext();
     const p2 = await open(ctx2);
     ok('second device shows same items', (await p2.locator('.card').count()) === 3);
-    await p.click('#addBtn'); await p.selectOption('#kind', 'note'); await p.fill('#name', '$1 Silver Certificate'); await p.fill('#series', 'Series 1935'); await p.fill('#value', '12'); await p.fill('#cost', '8'); await p.click('#save');
+    await p.click('[data-add="note"]'); await p.fill('#name', '$1 Silver Certificate'); await p.fill('#series', 'Series 1935'); await p.fill('#value', '12'); await p.fill('#cost', '8'); await p.click('#save');
     await p.waitForTimeout(500);
     await p2.evaluate(() => poll()); await p2.waitForTimeout(500);
     ok('second device picks up the new item', (await p2.locator('.card').count()) === 4);
@@ -434,7 +441,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('refresh button reloads the app with the data intact', (await p.evaluate(() => window.__beforeRefresh)) === undefined && (await p.locator('.card').count()) === 4);
 
     // numista link in the add form
-    await p.click('#addBtn'); await p.click('#nlook summary');
+    await p.click('[data-add="bullion"]'); await p.click('#nlook summary');
     ok('numista search is disabled without a key', await p.isDisabled('#nsearch'));
     await p.click('button[value="cancel"]');
 
