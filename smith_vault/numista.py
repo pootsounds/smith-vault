@@ -6,7 +6,7 @@ or hidden later. Field names other than the license ones are from Numista's publ
 documentation and have not been checked against a live response: verify on first use.
 """
 import json, os, re, time
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 
 from . import db, httpc, media
 
@@ -98,7 +98,7 @@ def get_type(tid, force=False):
 
 def obverse_info(t):
     o = t.get("obverse") or {}
-    return {"url": o.get("picture") or o.get("thumbnail"),
+    return {"url": o.get("picture") or o.get("thumbnail"), "thumb": o.get("thumbnail"),
             "credit": o.get("picture_copyright"), "credit_url": o.get("picture_copyright_url"),
             "lic_name": o.get("picture_license_name"), "lic_url": o.get("picture_license_url")}
 
@@ -192,6 +192,37 @@ def backfill_sizes():
                 db.update_item(i["id"], lambda it, wh=wh: it["nimg"].update(w=wh[0], h=wh[1]))
 
 
+def _saved(tid):
+    """The picture of this type already on disk, if any."""
+    return next((n for n in ("numista-%d-obv%s" % (tid, e) for e in media.CTYPES) if media.path_for(n)), None)
+
+
+def _nimg(info, fn=None):
+    """The picture record for an item: the stored file, or else the addresses for the browser."""
+    from . import sanitize
+    wh = (_size_of(fn) if fn else None) or (None, None)
+    src = {"file": fn} if fn else {k: quote(info[k], safe=":/?=&%+~") for k in ("url", "thumb") if isinstance(info[k], str)}
+    return sanitize.clean_nimg({**src, "credit": info["credit"], "credit_url": info["credit_url"],
+                                "lic_name": info["lic_name"], "lic_url": info["lic_url"], "ts": time.time(),
+                                "w": wh[0], "h": wh[1]})
+
+
+def link_missing():
+    """Items linked to Numista whose picture was refused before 1.16.0 get its address, read from
+    the details already stored here (no Numista request is made)."""
+    if images_policy() == "off":
+        return
+    for i in db.all_items():
+        if not i.get("nid") or i.get("nimg"):
+            continue
+        with db.conn() as c:
+            row = c.execute("select body from type_cache where id=?", (i["nid"],)).fetchone()
+        t = json.loads(row["body"]) if row else None
+        n = _nimg(obverse_info(t), _saved(i["nid"])) if isinstance(t, dict) else None
+        if n:
+            db.update_item(i["id"], lambda it, n=n: it.__setitem__("nimg", n))
+
+
 def bullion_guess(tid):
     """Metal, fine ounces and purity read from a Numista type, to prefill the form.
     Only what can be read with confidence is returned."""
@@ -231,14 +262,11 @@ def attach(item_id, tid, force=False):
     info = obverse_info(t)
     fn = None
     if info["url"] and images_policy() != "off":
-        fn = download(info["url"], tid)
-    nimg = None
-    if fn:
-        from . import sanitize
-        wh = _size_of(fn) or (None, None)
-        nimg = sanitize.clean_nimg({"file": fn, "credit": info["credit"], "credit_url": info["credit_url"],
-                                    "lic_name": info["lic_name"], "lic_url": info["lic_url"], "ts": time.time(),
-                                    "w": wh[0], "h": wh[1]})
+        try:
+            fn = download(info["url"], tid)
+        except NumistaError:                 # refused (Cloudflare check since Dec 2026): keep the saved copy, or let
+            fn = _saved(tid)                 # the browser load it; the link and price are saved either way
+    nimg = _nimg(info, fn) if info["url"] and images_policy() != "off" else None
 
     price = None
     cur = next((i for i in db.all_items() if i["id"] == item_id), None)

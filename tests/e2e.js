@@ -452,6 +452,23 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('numista search is disabled without a key', await p.isDisabled('#nsearch'));
     await p.click('button[value="cancel"]');
 
+    // Numista refused the server: the browser loads the picture itself, and falls back cleanly (answered here, no internet)
+    const PIC = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+    const errs0 = errors.length;
+    await p.route('https://en.numista.com/**', r => /good/.test(r.request().url()) ? r.fulfill({ status: 200, contentType: 'image/png', body: PIC }) : r.fulfill({ status: 403, contentType: 'text/html', body: 'checking' }));
+    const far = await p.evaluate(async () => {
+      const N = 'https://en.numista.com/', mk = (id, url, thumb) => ({ id, kind: 'coin', name: 'Far ' + id, ctype: 'Far ' + id, asw: 0, qty: 1, cost: 1, value: 1, nid: id, nimg: { url, thumb, credit: 'Someone', lic_name: 'CC' } });
+      const a = mk(901, N + 'good.jpg'), b = mk(902, N + 'no.jpg', N + 'good-small.jpg'), c = mk(903, N + 'no2.jpg', N + 'no3.jpg');
+      items.push(a, b, c); render(); const first = ph(a).slice(0, 5);
+      for (let k = 0; k < 40 && !(nimgUrl(a) && nimgUrl(b) && farBad(c)); k++) await new Promise(r => setTimeout(r, 100));
+      const card = document.querySelector('.card[data-id="901"] .art'), out = { first, a: nimgUrl(a), b: nimgUrl(b), c: ph(c).slice(0, 5), bad: farBad(c), card: card && card.getAttribute('style') };
+      detail(903, 'entry'); out.msg = /would not hand over/.test($('idlg').textContent);
+      detail(901, 'entry'); out.credit = /Someone/.test($('idlg').textContent);
+      if ($('idlg').open) $('idlg').close(); items = items.filter(x => x.id < 901 || x.id > 903); render(); return out });
+    ok('refused Numista picture: this device loads it, card shows it with credit', far.first === 'data:' && /good\.jpg/.test(far.a) && /good\.jpg/.test(far.card || '') && far.credit, JSON.stringify(far));
+    ok('small Numista version is the second try, then the drawn coin and a plain message', /good-small/.test(far.b || '') && far.c === 'data:' && far.bad && far.msg, JSON.stringify(far));
+    await p.unroute('https://en.numista.com/**'); errors.splice(errs0);
+
     // export and restore
     const exp = await (await ctx.request.get(base + '/api/export')).json();
     ok('export embeds pictures', JSON.stringify(exp).includes('data:image/'));

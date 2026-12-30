@@ -99,7 +99,18 @@ function renderSpotStatus(){
 }
 async function spRefreshNow(){spMsg='Fetching…';renderSpotStatus();
   try{const r=await api('POST','/api/spot/refresh');setSpot(r);spMsg=r.refreshed===false?r.reason:''}catch(e){spMsg=e.message}render()}
-const nimgUrl=i=>{const n=i&&i.nimg;if(!n||!n.file)return null;const p=settings.images_policy;if(p==='off'||(p==='licensed_only'&&!n.lic_name))return null;return '/media/'+n.file};
+const nimgUrl=i=>{const n=i&&i.nimg;if(!n)return null;const p=settings.images_policy;if(p==='off'||(p==='licensed_only'&&!n.lic_name))return null;return n.file?'/media/'+n.file:farPic(n)};
+/* Numista refused the server's download: this device asks Numista for the picture itself. The drawn placeholder
+   stays until the picture has really loaded; the small version is tried second. Asked once per page load. */
+const farSt=new Map();
+function farPic(n){
+  for(const u of [n.url,n.thumb]){if(!u||!/^https:\/\/([a-z0-9-]+\.)*numista\.com\/[A-Za-z0-9._~%\/?=&+-]+$/.test(u))continue;
+    const s=farSt.get(u);if(s==='ok')return u;if(s==='bad')continue;
+    if(!s){farSt.set(u,'busy');const im=new Image(),end=v=>{farSt.set(u,v);render();if($('idlg').open&&openId)detail(openId,openMode)};
+      im.onload=()=>{dimsCache.set(u,[im.naturalWidth,im.naturalHeight]);end('ok')};im.onerror=()=>end('bad');im.src=u}
+    return null}
+  return null}
+const farBad=i=>{const n=i&&i.nimg;return !!n&&!n.file&&!nimgUrl(i)&&[n.url,n.thumb].some(u=>farSt.get(u)==='bad')&&![n.url,n.thumb].some(u=>farSt.get(u)==='busy')};
 const bucket=i=>i.kind==='bullion'?i.metal:i.kind==='stock'?'stock':i.kind==='crypto'?'crypto':'paper';
 const held=()=>items.filter(i=>!i.sold&&i.kind!=='stock'&&i.kind!=='crypto');     // the vault: metals, coins and paper
 const cryptos=()=>items.filter(i=>i.kind==='crypto');         // crypto is listed on its own, like private stock
@@ -296,7 +307,7 @@ function detail(id,mode){
     if(i.nid)F.push(['Numista',`<a href="https://en.numista.com/catalogue/pieces${i.nid}.html" target="_blank" rel="noopener">N#${i.nid}</a>`]);
     F.push(['Paid in total',usd2(paid)],['Gain or loss',gainTxt(d,paid)]);
   }
-  const credit=(url,list)=>{const x=list.find(y=>nimgUrl(y)===url);if(!x)return '';const n=x.nimg,lk=(u,t)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
+  const credit=(url,list)=>{const x=list.find(y=>nimgUrl(y)===url);if(!x)return /^data:/.test(url)&&list.some(farBad)?'<p class="credit">Numista would not hand over its picture. You can upload your own.</p>':'';const n=x.nimg,lk=(u,t)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
     return `<p class="credit">Picture from ${lk('https://en.numista.com/catalogue/pieces'+x.nid+'.html','Numista N#'+x.nid)}${n.credit?', © '+lk(n.credit_url,n.credit):''}. ${n.lic_name?'License: '+lk(n.lic_url,n.lic_name):'Numista did not state a license'}.</p>`};
   const picSection=kind=>{
     const isT=kind==='type',has=isT?!!typeImg[groupKey(i)]:!!i.img;

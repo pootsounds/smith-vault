@@ -410,6 +410,40 @@ class NumistaApi(Base):
         self.assertEqual(next(x for x in st["items"] if x["id"] == COIN["id"])["nprice"]["unc"], 123.46)
         self.assertNotIn("NKEY", json.dumps(st))
 
+    def test_refused_picture_keeps_price_and_gives_the_browser_the_address(self):
+        self.e.req("PUT", "/api/settings", {"numista_key": "NKEY"})
+        for f in os.listdir(db.media_dir()):
+            if f.startswith("numista-5-"):
+                os.remove(os.path.join(db.media_dir(), f))
+        fake = httpc.get
+        refuse = lambda url, *a, **k: httpc.Resp(403, b"<html>checking</html>", "text/html") \
+            if url.startswith("https://en.numista.com/") else fake(url, *a, **k)
+        httpc.get = refuse
+        c = dict(COIN, id=COIN["id"] + 40, nid=5)
+        self.e.req("POST", "/api/sync", {"upsert": [c]})
+        s, it, *_ = self.e.req("POST", "/api/numista/attach", {"id": c["id"], "nid": 5})
+        self.assertEqual(s, 200, it)
+        self.assertEqual(it["nimg"]["url"], "https://en.numista.com/catalogue/photos/x.jpg")
+        self.assertNotIn("file", it["nimg"])
+        self.assertEqual((it["nimg"]["credit"], it["nprice"]["unc"]), ("Someone", 123.46))
+        # an item left without a picture by an older version is linked at start, with no request
+        db.update_item(c["id"], lambda x: x.pop("nimg"))
+        self.urls.clear()
+        numista.link_missing()
+        got = next(x for x in db.all_items() if x["id"] == c["id"])
+        self.assertEqual((got["nimg"]["url"], self.urls), (it["nimg"]["url"], []))
+        # once a copy is on disk, a later refusal keeps it
+        httpc.get = fake
+        s, it, *_ = self.e.req("POST", "/api/numista/attach", {"id": c["id"], "nid": 5})
+        self.assertIn("file", it["nimg"])
+        httpc.get = refuse
+        s, it, *_ = self.e.req("POST", "/api/numista/attach", {"id": c["id"], "nid": 5})
+        self.assertIn("file", it["nimg"])
+        # only plain numista.com addresses survive
+        for bad in ("http://en.numista.com/x.jpg", "https://numista.com.evil.net/x.jpg", "https://evilnumista.com/x.jpg",
+                    "https://en.numista.com/x');y", "https://a@en.numista.com/x.jpg", "https://en.numista.com/x.jpg\n", 5):
+            self.assertIsNone(sanitize.clean_nimg({"url": bad}), bad)
+
     def test_type_endpoint_takes_the_number_from_the_url(self):
         self.e.req("PUT", "/api/settings", {"numista_key": "NKEY"})
         s, g, *_ = self.e.req("GET", "/api/numista/type?id=5")

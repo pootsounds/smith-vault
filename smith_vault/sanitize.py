@@ -37,10 +37,26 @@ def https_url(v):
     return v if u.scheme == "https" and u.hostname and not u.username else ""
 
 
+NUMISTA_PIC = re.compile(r"^https://(?:[a-z0-9-]+\.)*numista\.com/[A-Za-z0-9._~%/?=&+-]{1,300}$")
+
+
+def numista_url(v):
+    """A picture address on numista.com that is safe to place in the page's styles, or ""."""
+    return v if isinstance(v, str) and NUMISTA_PIC.fullmatch(v) else ""
+
+
 def clean_nimg(n):
-    if not isinstance(n, dict) or not isinstance(n.get("file"), str) or not media.NAME_RE.match(n["file"]):
+    """A Numista picture: a stored file, or (when Numista refused the server's download) the
+    addresses the browser may load it from itself."""
+    if not isinstance(n, dict):
         return None
-    return {"file": n["file"], "credit": txt(n.get("credit")), "credit_url": https_url(n.get("credit_url")),
+    if isinstance(n.get("file"), str) and media.NAME_RE.match(n["file"]):
+        src = {"file": n["file"]}
+    else:
+        src = {k: numista_url(n.get(k)) for k in ("url", "thumb") if numista_url(n.get(k))}
+        if not src:
+            return None
+    return {**src, "credit": txt(n.get("credit")), "credit_url": https_url(n.get("credit_url")),
             "lic_name": txt(n.get("lic_name"), 120), "lic_url": https_url(n.get("lic_url")),
             "ts": num(n.get("ts")), **_size(n)}
 

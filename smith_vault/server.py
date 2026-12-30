@@ -236,7 +236,7 @@ def api_restore(h, q, body):
     db.backup_db("before-restore")
     for it in r["items"]:
         n = it.get("nimg")
-        if n and not media.path_for(n["file"]):
+        if n and n.get("file") and not media.path_for(n["file"]):
             del it["nimg"]           # the picture file is not in a backup; re-check Numista to fetch it again
     rev = db.replace_all(r["items"], r["gp"], r["typeImg"])
     media.gc(grace=0)
@@ -600,6 +600,10 @@ def make_server(host="127.0.0.1", port=0):
         numista.backfill_sizes()
     except Exception as e:
         print("picture sizes:", e, file=sys.stderr)
+    try:
+        numista.link_missing()
+    except Exception as e:
+        print("picture links:", e, file=sys.stderr)
     return ThreadingHTTPServer((host, port), Handler)
 
 
