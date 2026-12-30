@@ -378,18 +378,25 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.keyboard.press('Escape'); ok('Escape closes the menu', await p.isHidden('#menu'));
     await p.click('#menuBtn'); await p.click('#lookBtn'); ok('appearance opens from the menu', await p.isVisible('#ldlg'));
 
-    // appearance choices: Soft watermark is first and the default; choices are saved on the server and outlive cleared storage
-    ok('soft watermark is the first card style', /^Soft watermark/.test(await p.textContent('#arts button:first-child')));
-    ok('soft watermark is the default', (await p.evaluate(() => document.documentElement.dataset.art)) === 'mark');
+    // appearance choices: Side watermark is first and the default; choices are saved on the server and outlive cleared storage
+    ok('side watermark is the first card style', /^Side watermark/.test(await p.textContent('#arts button:first-child')));
+    ok('side watermark is the default', (await p.evaluate(() => document.documentElement.dataset.art)) === 'side');
     ok('coin pictures are whole and round on the cards (watermark and fade)', await p.evaluate(() => { const was = document.documentElement.dataset.art;
       const good = ['mark', 'fade'].every(s => { document.documentElement.dataset.art = s; const a = [...document.querySelectorAll('.card .art:not(.bar):not(.tall)')].filter(x => x.offsetHeight);
         return a.length && a.every(x => Math.abs(x.offsetWidth - x.offsetHeight) <= 1 && x.offsetTop >= 0 && x.offsetTop + x.offsetHeight <= x.parentNode.clientHeight + 1) });
       document.documentElement.dataset.art = was; return good }));
     ok('side watermark shows about 80 percent of a round coin, cut only by the right edge', await p.evaluate(() => { const was = document.documentElement.dataset.art; document.documentElement.dataset.art = 'side';
-      const a = [...document.querySelectorAll('.card .art')].filter(x => x.offsetHeight), good = a.length && a.every(x => { const r = x.getBoundingClientRect(), c = x.parentNode.getBoundingClientRect(), seen = (c.right - r.left) / r.width;
+      const a = [...document.querySelectorAll('.card .art:not(.bill)')].filter(x => x.offsetHeight), good = a.length && a.every(x => { const r = x.getBoundingClientRect(), c = x.parentNode.getBoundingClientRect(), seen = (c.right - r.left) / r.width;
         return seen > .77 && seen < .83 && r.top >= c.top && r.bottom <= c.bottom + 1 && (x.matches('.bar,.tall') || Math.abs(r.width - r.height) <= 1) });
       document.documentElement.dataset.art = was; return good }));
-    await p.click('#arts [data-a="1"]'); await p.waitForFunction(() => settings.look && settings.look.art === 'side');
+    ok('side watermark: paper money is as tall as the coins and shows about 20 percent', await p.evaluate(() => { const was = document.documentElement.dataset.art; document.documentElement.dataset.art = 'side';
+      const box = document.createElement('div'); box.className = 'grid'; document.querySelector('.hold, main, body').append(box);
+      const good = [['bill draw', ''], ['bar bill', '--ar:2.35'], ['bar bill', '--ar:1.5']].every(([c, s]) => { box.innerHTML = `<article class="card"><div class="art ${c}" style="${s}"></div></article><article class="card"><div class="art"></div></article>`;
+        const [n, k] = [...box.querySelectorAll('.art')].map(x => x.getBoundingClientRect()), e = box.firstChild.getBoundingClientRect(), seen = (e.right - n.left) / n.width;
+        return n.height > 100 && Math.abs(n.height - k.height) <= 1 && seen > .17 && seen < .23 });
+      const cls = noteCls([{ kind: 'note' }], 'data:x') === ' bill draw' && noteCls([{ kind: 'coin' }], 'data:x') === '';
+      box.remove(); document.documentElement.dataset.art = was; return good && cls }));
+    await p.click('#arts [data-a="0"]'); await p.waitForFunction(() => settings.look && settings.look.art === 'side');
     ok('side watermark is saved on the server', (await (await ctx.request.get(base + '/api/state')).json()).settings.look.art === 'side');
     ok('older saved positions keep their style', await p.evaluate(() => { setLook({ p: 0, s: 0, n: 0, a: 0, l: 'tone' }); const r = ART[ai][1] === 'corner'; setLook({ p: 0, s: 0, n: 0, a: 1, l: 'tone' }); return r && ART[ai][1] === 'mark' }));
     await p.click('#arts [data-a="4"]'); await p.click('#pals [data-p="2"]');
@@ -399,7 +406,7 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     await p.click('#lclose');
     await p.evaluate(() => localStorage.removeItem('vault-look')); await p.reload(); await p.waitForSelector('#boot', { state: 'hidden' });
     ok('appearance comes back from the server after storage is cleared', (await p.evaluate(() => [document.documentElement.dataset.art, pi].join())) === 'fade,2');
-    await p.click('#menuBtn'); await p.click('#lookBtn'); await p.click('#arts [data-a="0"]'); await p.click('#pals [data-p="0"]');
+    await p.click('#menuBtn'); await p.click('#lookBtn'); await p.click('#arts [data-a="1"]'); await p.click('#pals [data-p="0"]');
     await p.waitForFunction(() => settings.look && settings.look.art === 'mark' && settings.look.p === 0);
 
     // automatic light and dark: sunrise/sunset worked out in the browser, the device's position stays on the device

@@ -244,7 +244,7 @@ function groupCard(g){
     l1=`${pcs} ${pcs===1?'piece':'pieces'} in ${g.length} ${g.length===1?'entry':'entries'}`;
     l2=[yearsText(yearsOf(g)),gradesOf(g).join(', ')].filter(Boolean).map(esc).join(' · ');
   }
-  return `<article class="card" data-id="${rep.id}" style="--c:${META[b][1]}"><div class="art${arCls(g,gph(g))}" style="--img:url('${gph(g)}')${arSt(g,gph(g))}"></div><h3><button type="button" class="open" data-group="${rep.id}">${esc(groupName(rep))}</button></h3><p>${l1}</p>${l2?`<p>${l2}</p>`:''}<div class="row"><b>${usd2(v)}</b></div><div class="foot"><span class="gain ${d>=0?'g':'l'}" aria-label="${d>=0?'Gain':'Loss'} since purchase">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div></article>`;
+  return `<article class="card" data-id="${rep.id}" style="--c:${META[b][1]}"><div class="art${arCls(g,gph(g))}${noteCls(g,gph(g))}" style="--img:url('${gph(g)}')${arSt(g,gph(g))}"></div><h3><button type="button" class="open" data-group="${rep.id}">${esc(groupName(rep))}</button></h3><p>${l1}</p>${l2?`<p>${l2}</p>`:''}<div class="row"><b>${usd2(v)}</b></div><div class="foot"><span class="gain ${d>=0?'g':'l'}" aria-label="${d>=0?'Gain':'Loss'} since purchase">${d>=0?'+':'−'}${usd(Math.abs(d))}</span></div></article>`;
 }
 function entryRows(grp){
   const yr=x=>{const m=String(x.year||x.nyear||x.series||'').match(/\b(1[6-9]\d\d|20\d\d)\b/);return m?+m[1]:9999};
@@ -785,7 +785,7 @@ function L(o){return Object.assign({gold:'#926c1c',gold2:'#6b4f12',silver:'#6c72
 const CG="'Cormorant Garamond',Georgia,serif",MA="'Manrope',system-ui,sans-serif",LC="'Libre Caslon Text',Georgia,serif";
 const FS=[['Heritage',CG,MA,0],['Heritage, lining numbers',CG,MA,1],['Playfair',"'Playfair Display',Georgia,serif",MA,2],['Bodoni',"'Bodoni Moda',Georgia,serif",MA,3],['Inscription',"Cinzel,Georgia,serif",MA,4],['Caslon',LC,LC,5],['Modern',MA,MA,6]];
 const PROF=[['Heritage vault',0,0],['Midnight banker',1,2],['Emerald estate',2,3],['Roman treasury',3,4],['Counting house',4,5],['Daylight ledger',5,1],['Pearl exchange',6,2],['Garden ledger',7,5],['Blush atelier',8,3],['Sandstone archive',9,4],['Sky bank',10,6]];
-const ART=[['Soft watermark','mark','Large, faint, and monochrome'],['Side watermark','side','Most of the coin, faint, coming in from the right edge'],['Quarter medallion','corner','A quarter of the coin in the lower corner'],['Gilded medal','medal','A small round medal with a metal ring'],['Edge fade','fade','The image fades in from the right edge'],['No images','off','Clean cards, text only']];
+const ART=[['Side watermark','side','Most of the coin, faint, coming in from the right edge'],['Soft watermark','mark','Large, faint, and monochrome'],['Quarter medallion','corner','A quarter of the coin in the lower corner'],['Gilded medal','medal','A small round medal with a metal ring'],['Edge fade','fade','The image fades in from the right edge'],['No images','off','Clean cards, text only']];
 /* ---- automatic light and dark: the daytime profile while the sun is up where this device is, the night profile after sunset.
    On/off and the two profiles are shared with every device (settings.look.auto, profiles kept by name). The position stays on
    this device only (localStorage vault-geo, rounded to about 1 km) and is never sent to the server, so a phone on a trip follows
@@ -873,6 +873,8 @@ function arOf(g,url){
   const r=w&&h?w/h:0;return r>=1.12?Math.min(r,2.4):r>0&&r<=0.89?Math.max(r,0.5):0}
 const barOf=(g,url)=>arOf(g,url)>0;
 const arSt=(g,url)=>{const a=arOf(g,url);return a?';--ar:'+a.toFixed(3):''};
+/* paper money on a card: a wide picture, or the drawn note (draw) when there is none */
+const noteCls=(g,url)=>g[0].kind!=='note'?'':/^data:/.test(url)?' bill draw':arOf(g,url)>1?' bill':'';
 const arCls=(g,url)=>{const a=arOf(g,url);return a>1?' bar':a>0?' tall':''};
 const ph=i=>{if(i.img)return i.img;const t=typeImg[groupKey(i)];if(t)return t;const nu=nimgUrl(i);if(nu)return nu;const c=MC[bucket(i)],d=`<defs><radialGradient id='g' cx='.35' cy='.3' r='.9'><stop offset='0' stop-color='${c[0]}'/><stop offset='1' stop-color='${c[1]}'/></radialGradient></defs>`;
   if(!i.img&&isBar(i))return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'>${d}<polygon points='34,12 166,12 192,44 8,44' fill='${c[0]}'/><rect x='8' y='44' width='184' height='64' rx='6' fill='url(#g)'/><rect x='24' y='56' width='152' height='40' rx='3' fill='none' stroke='${c[1]}' stroke-width='2.5' opacity='.65'/><rect x='46' y='68' width='108' height='5' rx='2' fill='${c[1]}' opacity='.5'/><rect x='64' y='80' width='72' height='5' rx='2' fill='${c[1]}' opacity='.5'/></svg>`).replace(/'/g,'%27');

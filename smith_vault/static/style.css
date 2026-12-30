@@ -250,6 +250,9 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 [data-art=corner] .art.tall{height:190px;width:calc(190px * var(--ar,.64));right:calc(-95px * var(--ar,.64));bottom:-95px;border-radius:12px}
 [data-art=mark] .art.tall{aspect-ratio:var(--ar,.64);border-radius:14px}
 [data-art=side] .art.tall{aspect-ratio:var(--ar,.64);border-radius:14px}
+/* paper money is as tall as the coins, so only about its first fifth shows */
+[data-art=side] .art.bill{margin:0;top:4px;bottom:4px;width:auto;aspect-ratio:var(--ar,1.72);transform:translateX(80%);border-radius:10px}
+[data-art=side] .art.bill.draw{background-size:116.3%}
 [data-art=fade] .art.tall{aspect-ratio:var(--ar,.64)}
 [data-art=medal] .art.tall{height:92px;width:calc(92px * var(--ar,.64));bottom:34px;border-radius:9px;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
 
