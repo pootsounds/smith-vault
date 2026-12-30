@@ -444,6 +444,26 @@ class NumistaApi(Base):
                     "https://en.numista.com/x');y", "https://a@en.numista.com/x.jpg", "https://en.numista.com/x.jpg\n", 5):
             self.assertIsNone(sanitize.clean_nimg({"url": bad}), bad)
 
+    def test_browser_copy_of_a_refused_picture_is_kept_with_its_credit(self):
+        for f in os.listdir(db.media_dir()):
+            if f.startswith("numista-77-"):
+                os.remove(os.path.join(db.media_dir(), f))
+        far = {"url": "https://en.numista.com/a.jpg", "thumb": "https://en.numista.com/b.jpg", "credit": "Someone", "lic_name": "CC"}
+        c, d = dict(COIN, id=COIN["id"] + 70, nid=77, nimg=far), dict(COIN, id=COIN["id"] + 71, nid=77, nimg=far)
+        self.e.req("POST", "/api/sync", {"upsert": [c, d]})
+        self.assertRaises(ValueError, numista.keep_picture, 77, b"<html>checking</html>")
+        self.assertRaises(ValueError, numista.keep_picture, 78, tiny_png())       # nothing is waiting for it
+        r = numista.keep_picture(77, tiny_png())
+        self.assertEqual(set(r["items"]), {str(c["id"]), str(d["id"])})
+        n = r["items"][str(c["id"])]
+        self.assertEqual((n["file"], n["credit"], n["lic_name"]), ("numista-77-obv.png", "Someone", "CC"))
+        self.assertNotIn("url", n)
+        self.assertEqual(self.e.req("GET", "/media/" + n["file"])[0], 200)
+        # another device that still has the old address does not undo it
+        self.e.req("POST", "/api/sync", {"upsert": [dict(c, qty=4)]})
+        got = next(x for x in db.all_items() if x["id"] == c["id"])
+        self.assertEqual((got["qty"], got["nimg"]["file"]), (4, "numista-77-obv.png"))
+
     def test_type_endpoint_takes_the_number_from_the_url(self):
         self.e.req("PUT", "/api/settings", {"numista_key": "NKEY"})
         s, g, *_ = self.e.req("GET", "/api/numista/type?id=5")

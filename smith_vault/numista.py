@@ -207,6 +207,37 @@ def _nimg(info, fn=None):
                                 "w": wh[0], "h": wh[1]})
 
 
+def keep_picture(tid, body):
+    """A Numista picture the owner's browser loaded (the server's own download is refused) is stored
+    here, for every item of that type, with its credit and license unchanged. The first copy wins."""
+    if images_policy() == "off":
+        raise ValueError("Numista pictures are turned off.")
+    todo = [i["id"] for i in db.all_items() if i.get("nid") == tid and i.get("nimg") and not i["nimg"].get("file")]
+    fn = _saved(tid)
+    if not fn:
+        if not todo:
+            raise ValueError("No entry is waiting for that picture.")
+        ext = media.sniff(body)
+        if not ext or not media.dimensions(body):
+            raise ValueError("Use a JPEG, PNG, or WebP picture.")
+        fn = "numista-%d-obv%s" % (tid, ext)
+        media.store_named(fn, body)
+    wh = _size_of(fn)
+
+    def apply(it):
+        n = it.get("nimg")
+        if it.get("nid") != tid or not n or n.get("file"):
+            return
+        for k in ("url", "thumb", "w", "h"):
+            n.pop(k, None)
+        n["file"] = fn
+        if wh:
+            n.update(w=wh[0], h=wh[1])
+    for iid in todo:
+        db.update_item(iid, apply)
+    return {"items": {str(i["id"]): i["nimg"] for i in db.all_items() if i.get("nid") == tid and i.get("nimg")}}
+
+
 def link_missing():
     """Items linked to Numista whose picture was refused before 1.16.0 get its address, read from
     the details already stored here (no Numista request is made)."""

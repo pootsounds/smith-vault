@@ -107,9 +107,30 @@ function farPic(n){
   for(const u of [n.url,n.thumb]){if(!u||!/^https:\/\/([a-z0-9-]+\.)*numista\.com\/[A-Za-z0-9._~%\/?=&+-]+$/.test(u))continue;
     const s=farSt.get(u);if(s==='ok')return u;if(s==='bad')continue;
     if(!s){farSt.set(u,'busy');const im=new Image(),end=v=>{farSt.set(u,v);render();if($('idlg').open&&openId)detail(openId,openMode)};
-      im.onload=()=>{dimsCache.set(u,[im.naturalWidth,im.naturalHeight]);end('ok')};im.onerror=()=>end('bad');im.src=u}
+      im.onload=()=>{dimsCache.set(u,[im.naturalWidth,im.naturalHeight]);end('ok');autoKeep(n,u)};im.onerror=()=>end('bad');im.src=u}
     return null}
   return null}
+/* Once it has loaded, a copy is kept in the vault so it stays if Numista changes something. A page may only copy another
+   site's picture when that site allows it; if Numista does not, this stops asking and the item view offers copy and paste. */
+let keepNo=false,keepSay='';
+async function autoKeep(n,u){
+  if(keepNo)return;const x=items.find(i=>i.nid&&i.nimg&&!i.nimg.file&&(i.nimg.url===u||i.nimg.thumb===u));if(!x)return;
+  let b;try{const r=await fetch(u,{mode:'cors',credentials:'omit',cache:'no-store',referrerPolicy:'no-referrer'});if(!r.ok)throw 0;b=await r.blob();if(!/^image\//.test(b.type))throw 0}catch(e){keepNo=true;return}
+  try{await keepPic(x.nid,b)}catch(e){}
+}
+async function keepPic(nid,b){
+  const r=await api('POST','/api/numista/picture?nid='+nid,b);
+  for(const l of items){const n=r.items[l.id];if(!n||l.nid!==nid)continue;l.nimg=n;
+    const o=JSON.parse(snap.get(l.id)||'null');if(o){o.nimg=n;snap.set(l.id,JSON.stringify(o))}}
+  render();if($('idlg').open&&openId)detail(openId,openMode)}
+async function keepOwn(nid,get){
+  const say=m=>{keepSay=m;const e=document.querySelector('[data-keepsay]');if(e)e.textContent=m};say('Saving…');
+  try{let b=await get();if(!b){say('There is no picture on the clipboard yet. Copy the picture above first.');return}
+    if(!/^image\/(jpeg|png|webp)$/.test(b.type)||b.size>1500000)b=await shrink(b);
+    await keepPic(nid,b);keepSay=''}
+  catch(e){say(e&&e.name==='NotAllowedError'?'Pasting was not allowed. Try again, or save the picture and choose it.':(e&&e.message)||'Could not use that picture.')}}
+const clipPic=async()=>{for(const c of await navigator.clipboard.read()){const t=c.types.find(x=>/^image\//.test(x));if(t)return c.getType(t)}return null};
+const keepBox=(url,x)=>`<div class="keep"><img src="${esc(url)}" alt="Numista picture"><div><p class="ld">This picture still loads from Numista each time. To keep a copy in your vault, press and hold it (right-click on a computer), choose Copy, then press Paste. Or save it and choose the file.</p><div class="picbtns">${navigator.clipboard&&navigator.clipboard.read?`<button type="button" class="btn2" data-keeppaste="${x.nid}">Paste</button>`:''}<label class="lnkbtn">Choose saved picture<input class="sr" type="file" accept="image/*" data-keepfile="${x.nid}"></label></div><p class="ld" data-keepsay role="status">${esc(keepSay)}</p></div></div>`;
 const farBad=i=>{const n=i&&i.nimg;return !!n&&!n.file&&!nimgUrl(i)&&[n.url,n.thumb].some(u=>farSt.get(u)==='bad')&&![n.url,n.thumb].some(u=>farSt.get(u)==='busy')};
 const bucket=i=>i.kind==='bullion'?i.metal:i.kind==='stock'?'stock':i.kind==='crypto'?'crypto':'paper';
 const held=()=>items.filter(i=>!i.sold&&i.kind!=='stock'&&i.kind!=='crypto');     // the vault: metals, coins and paper
@@ -308,7 +329,7 @@ function detail(id,mode){
     F.push(['Paid in total',usd2(paid)],['Gain or loss',gainTxt(d,paid)]);
   }
   const credit=(url,list)=>{const x=list.find(y=>nimgUrl(y)===url);if(!x)return /^data:/.test(url)&&list.some(farBad)?'<p class="credit">Numista would not hand over its picture. You can upload your own.</p>':'';const n=x.nimg,lk=(u,t)=>u?`<a href="${esc(u)}" target="_blank" rel="noopener">${esc(t)}</a>`:esc(t);
-    return `<p class="credit">Picture from ${lk('https://en.numista.com/catalogue/pieces'+x.nid+'.html','Numista N#'+x.nid)}${n.credit?', © '+lk(n.credit_url,n.credit):''}. ${n.lic_name?'License: '+lk(n.lic_url,n.lic_name):'Numista did not state a license'}.</p>`};
+    return `<p class="credit">Picture from ${lk('https://en.numista.com/catalogue/pieces'+x.nid+'.html','Numista N#'+x.nid)}${n.credit?', © '+lk(n.credit_url,n.credit):''}. ${n.lic_name?'License: '+lk(n.lic_url,n.lic_name):'Numista did not state a license'}.</p>`+(n.file?'':keepBox(url,x))};
   const picSection=kind=>{
     const isT=kind==='type',has=isT?!!typeImg[groupKey(i)]:!!i.img;
     return `<section class="sec"><h3 class="lh">Picture</h3><p class="ld">${isT?'Used for the '+esc(name)+' card and this view. Your own picture always takes priority over a Numista image.':'Used for this entry. The card shows the type picture, or the first entry that has its own.'}</p><div class="picrow"><div class="thumb${arCls([i],isT?hp:ph(i))}" style="--img:url('${isT?hp:ph(i)}');--c:${META[b][1]}${arSt([i],isT?hp:ph(i))}"></div><div class="picbtns"><label class="btn2">${has?'Replace picture':'Upload a picture'}<input class="sr" type="file" accept="image/*" id="${isT?'picType':'picEntry'}"></label>${has?`<button type="button" class="lnkbtn" data-picclear="${kind}">Remove picture</button>`:''}</div></div>${credit(hp,isT?grp:[i])}</section>`;
@@ -426,6 +447,7 @@ document.addEventListener('click',e=>{
   if(t.id==='bootretry')boot();
   if(t.id==='lookBtn'){closeMenu();$('ldlg').showModal()}
   if(t.id==='lclose')$('ldlg').close();
+  const kp=t.closest('[data-keeppaste]');if(kp)keepOwn(+kp.dataset.keeppaste,clipPic);
   const pc=t.closest('[data-picclear]');if(pc)clearPicture(pc.dataset.picclear);
   if(t.tagName==='DIALOG'&&(t.id==='ldlg'||t.id==='gdlg'||t.id==='idlg'||t.id==='ddlg'||t.id==='kdlg'||t.id==='udlg'||t.id==='cdlg')){const r=t.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)t.close()}
   if(t.id==='gpBtn'){gdraw();$('gdlg').showModal()}
@@ -433,6 +455,7 @@ document.addEventListener('click',e=>{
   if(t.dataset.del)askRemove(t.dataset.del);
 });
 document.addEventListener('change',e=>{
+  if(e.target.dataset&&e.target.dataset.keepfile&&e.target.files[0]){const f=e.target.files[0];keepOwn(+e.target.dataset.keepfile,()=>f)}
   if((e.target.id==='picType'||e.target.id==='picEntry')&&e.target.files[0]){setPicture(e.target.id==='picType'?'type':'entry',e.target.files[0]);e.target.value=''}
   if(e.target.dataset.m){const m=e.target.dataset.m,v=+String(e.target.value).replace(/[^0-9.]/g,'');
     if(v>0){spot[m]=v;render();api('PUT','/api/spot/manual',{[m]:v}).then(r=>{setSpot(r);spMsg='';render()}).catch(err=>{spMsg=err.message;render()})}else render()}

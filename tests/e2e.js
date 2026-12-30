@@ -467,6 +467,23 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
       if ($('idlg').open) $('idlg').close(); items = items.filter(x => x.id < 901 || x.id > 903); render(); return out });
     ok('refused Numista picture: this device loads it, card shows it with credit', far.first === 'data:' && /good\.jpg/.test(far.a) && /good\.jpg/.test(far.card || '') && far.credit, JSON.stringify(far));
     ok('small Numista version is the second try, then the drawn coin and a plain message', /good-small/.test(far.b || '') && far.c === 'data:' && far.bad && far.msg, JSON.stringify(far));
+    await p.unroute('https://en.numista.com/**');
+    // a copy is kept in the vault: by itself when Numista allows it, otherwise through the item view
+    const keepRun = async (id, cors) => {
+      await p.route('https://en.numista.com/**', r => r.fulfill({ status: 200, contentType: 'image/png', headers: { 'access-control-allow-origin': cors ? '*' : 'https://en.numista.com' }, body: PIC }));
+      await p.evaluate(async id => { keepNo = false; items.push({ id, kind: 'coin', name: 'Keep ' + id, ctype: 'Keep ' + id, asw: 0, qty: 1, cost: 1, value: 1, nid: id, nimg: { url: 'https://en.numista.com/k' + id + '.png', credit: 'Someone', lic_name: 'CC' } }); save(); await pending; render() }, id);
+    };
+    const kept = id => p.waitForFunction(id => { const i = items.find(x => x.id === id); return i && i.nimg && i.nimg.file }, id, { timeout: 8000 }).then(() => true, () => false);
+    await keepRun(911, true);
+    ok('Numista picture is copied into the vault by itself when allowed', await kept(911) && await p.evaluate(() => /^\/media\/numista-911-obv/.test(nimgUrl(items.find(x => x.id === 911)))));
+    await p.unroute('https://en.numista.com/**');
+    await keepRun(912, false); await p.waitForFunction(() => keepNo);
+    await p.evaluate(() => { detail(912, 'entry'); if (!$('idlg').open) $('idlg').showModal() });
+    ok('when copying is not allowed the item view offers to keep it', await p.locator('#idlg .keep img').count() === 1);
+    if (process.env.KEEP_SHOT) for (const w of [390, 1200]) { const v = p.viewportSize(); await p.setViewportSize({ width: w, height: 844 }); await p.locator('#idlg .keep').scrollIntoViewIfNeeded(); await p.screenshot({ path: process.env.KEEP_SHOT + w + '.png' }); await p.setViewportSize(v); }
+    await p.setInputFiles('#idlg [data-keepfile]', { name: 'k.png', mimeType: 'image/png', buffer: PIC });
+    ok('chosen picture is kept with its credit and the offer goes away', await kept(912) && await p.locator('#idlg .keep').count() === 0 && /Someone/.test(await p.textContent('#idlg')));
+    await p.evaluate(async () => { $('idlg').close(); items = items.filter(x => x.id !== 911 && x.id !== 912); save(); await pending; render() });
     await p.unroute('https://en.numista.com/**'); errors.splice(errs0);
 
     // export and restore

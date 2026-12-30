@@ -12,7 +12,7 @@ from . import auth, crypto, db, logo, market, media, metals, numista, sanitize, 
 
 STATIC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static")
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
-       "font-src https://fonts.gstatic.com; img-src 'self' data: https://*.numista.com; connect-src 'self'; "
+       "font-src https://fonts.gstatic.com; img-src 'self' data: https://*.numista.com; connect-src 'self' https://*.numista.com; "
        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
 MAX_SYNC, MAX_RESTORE = 8_000_000, 90_000_000
 VERSION = update.version()
@@ -188,7 +188,8 @@ def api_sync(h, q, body):
         if not it:
             raise ValueError("One of the entries is incomplete.")
         old = existing.get(it["id"])
-        if old and old.get("nid") == it.get("nid") and old.get("nimg") and not it.get("nimg"):
+        if old and old.get("nid") == it.get("nid") and old.get("nimg") and \
+                (not it.get("nimg") or (old["nimg"].get("file") and not it["nimg"].get("file"))):
             it["nimg"] = old["nimg"]          # the Numista picture is owned by the server
         if old and old.get("nid") == it.get("nid") and old.get("nshape") and not it.get("nshape"):
             it["nshape"] = old["nshape"]
@@ -334,6 +335,11 @@ def api_n_attach(h, q, body):
     return numista.attach(_int(d.get("id"), 1, 2 ** 53), _int(d.get("nid"), 1))
 
 
+def api_n_picture(h, q, body):
+    raw = q.get("nid", [""])[0]
+    return numista.keep_picture(_int(int(raw) if raw.isdigit() and len(raw) < 10 else None, 1), body)
+
+
 def api_logo(h, q, body):
     d = json.loads(body)
     try:
@@ -410,7 +416,7 @@ ROUTES = {
     ("POST", "/api/sync"): (api_sync, MAX_SYNC), ("POST", "/api/media"): (api_media, media.MAX_BYTES),
     ("GET", "/api/export"): (api_export, 0), ("POST", "/api/restore"): (api_restore, MAX_RESTORE),
     ("PUT", "/api/settings"): (api_settings_put, 20_000),
-    ("GET", "/api/numista/search"): (api_n_search, 0), ("GET", "/api/numista/type"): (api_n_type, 0), ("POST", "/api/numista/attach"): (api_n_attach, 20_000), ("POST", "/api/logo"): (api_logo, 2_000),
+    ("GET", "/api/numista/search"): (api_n_search, 0), ("GET", "/api/numista/type"): (api_n_type, 0), ("POST", "/api/numista/attach"): (api_n_attach, 20_000), ("POST", "/api/numista/picture"): (api_n_picture, media.MAX_BYTES), ("POST", "/api/logo"): (api_logo, 2_000),
     ("POST", "/api/numista/recheck"): (api_n_recheck, 0), ("POST", "/api/numista/prices"): (api_n_prices, 0),
     ("POST", "/api/crypto/refresh"): (api_crypto_refresh, 2_000), ("GET", "/api/crypto/market"): (api_crypto_market, 0),
     ("GET", "/api/metals/market"): (api_metals_market, 0),
