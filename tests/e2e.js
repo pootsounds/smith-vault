@@ -374,6 +374,10 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     // appearance choices: Soft watermark is first and the default; choices are saved on the server and outlive cleared storage
     ok('soft watermark is the first card style', /^Soft watermark/.test(await p.textContent('#arts button:first-child')));
     ok('soft watermark is the default', (await p.evaluate(() => document.documentElement.dataset.art)) === 'mark');
+    ok('coin pictures are whole and round on the cards (watermark and fade)', await p.evaluate(() => { const was = document.documentElement.dataset.art;
+      const good = ['mark', 'fade'].every(s => { document.documentElement.dataset.art = s; const a = [...document.querySelectorAll('.card .art:not(.bar):not(.tall)')].filter(x => x.offsetHeight);
+        return a.length && a.every(x => Math.abs(x.offsetWidth - x.offsetHeight) <= 1 && x.offsetTop >= 0 && x.offsetTop + x.offsetHeight <= x.parentNode.clientHeight + 1) });
+      document.documentElement.dataset.art = was; return good }));
     ok('older saved positions keep their style', await p.evaluate(() => { setLook({ p: 0, s: 0, n: 0, a: 0, l: 'tone' }); const r = ART[ai][1] === 'corner'; setLook({ p: 0, s: 0, n: 0, a: 1, l: 'tone' }); return r && ART[ai][1] === 'mark' }));
     await p.click('#arts [data-a="3"]'); await p.click('#pals [data-p="2"]');
     await p.waitForFunction(() => settings.look && settings.look.art === 'fade' && settings.look.p === 2);

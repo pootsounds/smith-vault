@@ -107,10 +107,11 @@ dialog input,dialog select,dialog textarea{width:100%;margin-top:4px;padding:9px
 .art{display:none;position:absolute;z-index:-1;pointer-events:none;background:var(--img) center/cover no-repeat}
 [data-art] .row,[data-art] h3,[data-art] p{text-shadow:0 1px 6px var(--panel)}
 [data-art=corner] .art{display:block;width:190px;height:190px;right:-95px;bottom:-95px;border-radius:50%;opacity:.4;box-shadow:0 0 0 2px var(--c);-webkit-mask-image:radial-gradient(circle,#000 40%,rgba(0,0,0,.3) 100%);mask-image:radial-gradient(circle,#000 40%,rgba(0,0,0,.3) 100%)}
-[data-art=mark] .art{display:block;width:260px;height:260px;right:-70px;bottom:-80px;border-radius:50%;opacity:.16;filter:grayscale(1)}
+/* watermark and fade are sized from the card's height, so the whole coin shows and stays round (cut off top and bottom it looked squat) */
+[data-art=mark] .art{display:block;top:8px;bottom:8px;right:12px;aspect-ratio:1;border-radius:50%;opacity:.16;filter:grayscale(1)}
 [data-art=medal] .art{display:block;width:72px;height:72px;right:16px;bottom:42px;border-radius:50%;z-index:-1;opacity:.28;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
 [data-art=medal] .row{padding-right:84px;flex-wrap:wrap;gap:0 10px}
-[data-art=fade] .art{display:block;top:0;bottom:0;right:0;width:52%;opacity:.3;-webkit-mask-image:linear-gradient(to right,transparent,#000 75%);mask-image:linear-gradient(to right,transparent,#000 75%)}
+[data-art=fade] .art{display:block;top:0;bottom:0;right:0;aspect-ratio:1;opacity:.3;-webkit-mask-image:linear-gradient(to right,transparent,#000 75%);mask-image:linear-gradient(to right,transparent,#000 75%)}
 .fonts{display:flex;gap:8px;overflow-x:auto;padding:14px 4px 4px;margin:0 -4px}
 .fonts button{flex:0 0 auto;background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:8px;padding:8px 14px;cursor:pointer;text-align:left}
 .fonts button[aria-pressed=true]{border-color:var(--gold)}
@@ -243,11 +244,13 @@ summary{cursor:pointer;color:var(--gold);font:500 13px var(--sans);margin-top:14
 /* wide pictures (bars, notes) get a frame with their own proportions instead of a round one */
 .iimg.bar,.thumb.bar{height:calc(84px / var(--ar,1.667));border-radius:9px;align-self:center}
 [data-art=corner] .art.bar{height:calc(190px / var(--ar,1.667));bottom:calc(-95px / var(--ar,1.667));border-radius:12px}
-[data-art=mark] .art.bar{height:calc(260px / var(--ar,1.667));bottom:calc(-80px / var(--ar,1.667));border-radius:16px}
+[data-art=mark] .art.bar{top:50%;bottom:auto;width:min(62%,230px,calc(142px * var(--ar,1.667)));aspect-ratio:var(--ar,1.667);transform:translateY(-50%);border-radius:14px}
+[data-art=fade] .art.bar{width:62%;aspect-ratio:auto}
 [data-art=medal] .art.bar{width:98px;height:calc(98px / var(--ar,1.667));border-radius:9px;right:12px;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
 .iimg.tall,.thumb.tall{flex:0 0 auto;height:84px;width:calc(84px * var(--ar,.64));border-radius:9px;align-self:center}
 [data-art=corner] .art.tall{height:190px;width:calc(190px * var(--ar,.64));right:calc(-95px * var(--ar,.64));bottom:-95px;border-radius:12px}
-[data-art=mark] .art.tall{height:260px;width:calc(260px * var(--ar,.64));right:-40px;border-radius:16px}
+[data-art=mark] .art.tall{aspect-ratio:var(--ar,.64);border-radius:14px}
+[data-art=fade] .art.tall{aspect-ratio:var(--ar,.64)}
 [data-art=medal] .art.tall{height:92px;width:calc(92px * var(--ar,.64));bottom:34px;border-radius:9px;box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--c),0 4px 14px rgba(0,0,0,.2)}
 
 /* private stock: listed after the other holdings, with the same section header */
