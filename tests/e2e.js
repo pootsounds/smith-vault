@@ -165,6 +165,20 @@ const ok = (name, cond, extra) => { if (!cond) fails++; console.log((cond ? 'PAS
     ok('a private key is refused', /private key/.test(await p.textContent('#cmsg')) && await p.$eval('#cdlg', d => d.open));
     await p.fill('#caddrs', 'ltc1q8xfwxnp8a8yx8ahtlqw7ctajllvac0artfu7vw'); await p.click('#cgo');
     ok('an address for the wrong coin is refused', /Bitcoin address/.test(await p.textContent('#cmsg')));
+    // every coin on the market chart can be added too, each with its own hint and address check
+    ok('crypto form offers all the coins', (await p.locator('#ccoin option').count()) === 14 && /Ethereum/.test(await p.textContent('#ccoin')) && /Solana/.test(await p.textContent('#ccoin')));
+    await p.selectOption('#ccoin', 'eth');
+    ok('crypto form hint follows the coin', /0x/.test(await p.getAttribute('#caddrs', 'placeholder')) && /Receive/.test(await p.textContent('#caddrsN')) && !/xpub/.test(await p.textContent('#caddrsT')));
+    await p.fill('#caddrs', ZP); await p.click('#cgo');
+    ok('an account key is refused for Ethereum', /Ethereum address/.test(await p.textContent('#cmsg')));
+    await p.fill('#caddrs', '0x' + 'ab'.repeat(32)); await p.click('#cgo');
+    ok('a raw private key is refused', /private key/.test(await p.textContent('#cmsg')));
+    await p.fill('#cname', 'Ledger Ether'); await p.fill('#caddrs', '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045'); await p.click('#cgo'); await p.waitForTimeout(600);
+    const eW = (await (await ctx.request.get(base + '/api/state')).json()).items.find(i => i.coin === 'eth');
+    ok('an Ethereum wallet is saved', eW && eW.addrs[0] === '0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045', JSON.stringify(eW));
+    await p.click('button.open[data-cy]'); ok('edit form keeps the coin', await p.$eval('#ccoin', s => s.value) === 'eth');
+    await p.click('#cdel'); await p.fill('#rtype', 'remove'); await p.click('#rgo'); await p.waitForTimeout(400);
+    await p.click('#cadd'); await p.fill('#cname', 'Ledger Bitcoin');
     ok('crypto form shows the 30 minute pace by default', await p.$eval('#cevery', s => s.value) === '1800');
     await p.selectOption('#cevery', '30');
     await p.fill('#caddrs', ZP + '\n'); await p.fill('#ccost', '15000'); await p.click('#cgo'); await p.waitForTimeout(600);

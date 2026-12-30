@@ -113,10 +113,10 @@
   <p class="note" style="margin:0 0 6px">For coins on a hardware wallet such as a Ledger. Only public information goes here. Never type your recovery words or a private key into anything.</p>
   <div class="two">
     <label>Name <input id="cname" placeholder="Ledger Bitcoin" autocomplete="off"></label>
-    <label>Coin <select id="ccoin"><option value="btc">Bitcoin (BTC)</option><option value="ltc">Litecoin (LTC)</option></select></label>
+    <label>Coin <select id="ccoin"></select></label>
   </div>
-  <label>Account key (xpub) or addresses, one per line <textarea id="caddrs" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="xpub… or bc1q…"></textarea></label>
-  <p class="note" style="margin:6px 0 0">Best: the account key. In Ledger Live open the account, choose Edit account, then Advanced, and copy the xpub. It covers every address the account uses, including change after you send. A single receive address can miss coins.</p>
+  <label><span id="caddrsT">Account key (xpub) or addresses, one per line</span> <textarea id="caddrs" rows="3" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="xpub… or bc1q…"></textarea></label>
+  <p class="note" id="caddrsN" style="margin:6px 0 0">Best: the account key. In Ledger Live open the account, choose Edit account, then Advanced, and copy the xpub. It covers every address the account uses, including change after you send. A single receive address can miss coins.</p>
   <div class="two">
     <label>Total paid (USD) <input id="ccost" type="number" step="0.01" min="0" value="0" autocomplete="off"></label>
     <label>Date bought <input id="cdate" type="date"></label>

@@ -54,7 +54,7 @@ class Entries(unittest.TestCase):
                                                                              "kinds": {"bad key long": "p2wpkh"}}), set())
         self.assertEqual(it["addrs"], [BTC, ZPUB])
         self.assertEqual((it["cbal"]["amt"], it["cbal"]["usd"], len(it["cbal"]["msg"]), it["cbal"]["kinds"]), (0.5, 40000.0, 200, {}))
-        self.assertIsNone(sanitize.item(dict(ITEM, coin="doge"), set()))
+        self.assertIsNone(sanitize.item(dict(ITEM, coin="nope"), set()))
 
 
 class Scan(unittest.TestCase):

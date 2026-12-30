@@ -3,12 +3,13 @@
 Only public information is used: receive addresses, or the account's extended public key
 (xpub / ypub / zpub / Ltub / Mtub) from which every address the account has used, change
 included, is worked out here. Nothing that can spend coins is ever asked for or stored.
-Balances come from mempool.space (Bitcoin) and litecoinspace.org (Litecoin), prices from the
+Balances come from mempool.space (Bitcoin), litecoinspace.org (Litecoin) and the services in
+coins.py (every other coin), prices from the
 owner's pick of Kraken (default), CoinGecko, Coinbase or Bitstamp. All are free and need no key.
 """
 import hashlib, hmac, json, re, sys, time
 
-from . import db, httpc
+from . import coins as more, db, httpc
 
 COINS = {
     "btc": {"name": "Bitcoin", "sym": "BTC", "gecko": "bitcoin", "api": "https://mempool.space/api",
@@ -17,10 +18,25 @@ COINS = {
     "ltc": {"name": "Litecoin", "sym": "LTC", "gecko": "litecoin", "api": "https://litecoinspace.org/api",
             "hrp": "ltc", "p2pkh": 0x30, "p2sh": 0x32,
             "addr": re.compile(r"^(?:ltc1[02-9ac-hj-np-z]{11,71}|[LM3][1-9A-HJ-NP-Za-km-z]{25,34})$")},
+    # looked up by coins.py; the ones with "p2pkh" also take an account key
+    "eth": {"name": "Ethereum", "sym": "ETH", "gecko": "ethereum"},
+    "sol": {"name": "Solana", "sym": "SOL", "gecko": "solana"},
+    "xrp": {"name": "XRP", "sym": "XRP", "gecko": "ripple"},
+    "doge": {"name": "Dogecoin", "sym": "DOGE", "gecko": "dogecoin", "p2pkh": 0x1e, "xkeys": ("dgub", "xpub")},
+    "ada": {"name": "Cardano", "sym": "ADA", "gecko": "cardano"},
+    "avax": {"name": "Avalanche", "sym": "AVAX", "gecko": "avalanche-2"},
+    "link": {"name": "Chainlink", "sym": "LINK", "gecko": "chainlink"},
+    "dot": {"name": "Polkadot", "sym": "DOT", "gecko": "polkadot"},
+    "bch": {"name": "Bitcoin Cash", "sym": "BCH", "gecko": "bitcoin-cash", "p2pkh": 0x00, "xkeys": ("xpub",)},
+    "xlm": {"name": "Stellar", "sym": "XLM", "gecko": "stellar"},
+    "usdt": {"name": "Tether", "sym": "USDT", "gecko": "tether"},
+    "usdc": {"name": "USD Coin", "sym": "USDC", "gecko": "usd-coin"},
 }
-XKEY_RE = re.compile(r"^(?:xpub|ypub|zpub|Ltub|Mtub)[1-9A-HJ-NP-Za-km-z]{100,112}$")
+XKEY_RE = re.compile(r"^(?:xpub|ypub|zpub|Ltub|Mtub|dgub)[1-9A-HJ-NP-Za-km-z]{100,112}$")
 # version bytes -> address type the wallet uses (None: work it out from the history)
-XVER = {0x0488B21E: None, 0x049D7CB2: "p2sh", 0x04B24746: "p2wpkh", 0x019DA462: None, 0x01B26EF6: "p2sh"}
+XVER = {0x0488B21E: None, 0x049D7CB2: "p2sh", 0x04B24746: "p2wpkh", 0x019DA462: None, 0x01B26EF6: "p2sh",
+        0x02FACAFD: "p2pkh"}
+XKEYS = ("xpub", "ypub", "zpub", "Ltub", "Mtub")      # Bitcoin and Litecoin
 TYPES = ("p2wpkh", "p2sh", "p2pkh")      # Ledger Live's default first
 GAP, MAX_ADDR, MAX_ENTRIES = 20, 400, 20
 EVERY = 1800                             # balances and prices refreshed every 30 minutes unless the owner picks
@@ -40,9 +56,11 @@ def clean_entry(coin, s):
     s = s.strip()
     if s[:4].lower() in ("bc1q", "bc1p") or s[:5].lower() == "ltc1q":
         s = s.lower()
-    if COINS[coin]["addr"].match(s):
+    if coin in more.CLEAN and not XKEY_RE.match(s):
+        return more.clean(coin, s)
+    if "addr" in COINS[coin] and COINS[coin]["addr"].match(s):
         return s
-    if XKEY_RE.match(s):
+    if XKEY_RE.match(s) and s[:4] in COINS[coin].get("xkeys", XKEYS if "hrp" in COINS[coin] else ()):
         try:
             parse_xkey(s)
         except ValueError:
@@ -259,8 +277,22 @@ def branch(xk, n):
 
 
 # ------------------------------------------------------------------ looking things up
+def _ask(coin, fn, *args):
+    """Runs a coins.py lookup and puts what went wrong in plain words."""
+    try:
+        return fn(*args)
+    except more.ServiceError as e:
+        if e.status == 429:
+            raise CryptoError(COINS[coin]["name"] + " lookup service is busy. It will try again later.")
+        raise CryptoError("%s lookup service answered %s." % (COINS[coin]["name"], e.status))
+    except (ValueError, KeyError, TypeError, IndexError, AttributeError, StopIteration, httpc.TooLarge):
+        raise CryptoError("Unexpected answer from the %s lookup service." % COINS[coin]["name"])
+
+
 def addr_stats(coin, a):
     """(balance in coins, ever used) for one address, confirmed transactions only."""
+    if coin in more.CLEAN:
+        return _ask(coin, more.stats, coin, a)
     r = httpc.get(COINS[coin]["api"] + "/address/" + a, timeout=20, max_bytes=100_000)
     if r.status == 429:
         raise CryptoError(COINS[coin]["name"] + " lookup service is busy. It will try again later.")
@@ -281,6 +313,12 @@ def scan_xkey(coin, s, kind=None, lookup=None):
     Returns (balance, used address count, address type)."""
     lookup = lookup or addr_stats
     xk = parse_xkey(s)
+    if "hrp" not in COINS[coin]:                 # Dogecoin and Bitcoin Cash have one address type
+        kind = "p2pkh"
+    if coin == "doge" and lookup is addr_stats:
+        dgub = b58check_encode(bytes.fromhex("02facafd") + b58check_decode(s)[4:])     # same key, Dogecoin's own prefix
+        bal, used = _ask(coin, more.doge_account, dgub)
+        return bal, used, "p2pkh"
     kinds = [kind] if kind in TYPES else ([xk["type"]] if xk["type"] else list(TYPES))
     for k in kinds:
         total, used_n, checked = 0.0, 0, 0
@@ -316,7 +354,19 @@ SOURCES = {
 # coins, gives 5 years of history in one answer, and took 12 quick calls in a row without refusing.
 # CoinGecko's keyless tier refused after 5 quick calls and stops at one year; Bitstamp's Dogecoin starts in 2022.
 SOURCE = "kraken"
-KRAKEN = {"btc": ("XBTUSD", "XXBTZUSD"), "ltc": ("LTCUSD", "XLTCZUSD")}
+KRAKEN = {"btc": ("XBTUSD", "XXBTZUSD"), "ltc": ("LTCUSD", "XLTCZUSD"),
+          "eth": ("ETHUSD", "XETHZUSD"),
+          "sol": ("SOLUSD", "SOLUSD"),
+          "xrp": ("XRPUSD", "XXRPZUSD"),
+          "doge": ("XDGUSD", "XDGUSD"),
+          "ada": ("ADAUSD", "ADAUSD"),
+          "avax": ("AVAXUSD", "AVAXUSD"),
+          "link": ("LINKUSD", "LINKUSD"),
+          "dot": ("DOTUSD", "DOTUSD"),
+          "bch": ("BCHUSD", "BCHUSD"),
+          "xlm": ("XLMUSD", "XXLMZUSD"),
+          "usdt": ("USDTUSD", "USDTZUSD"),
+          "usdc": ("USDCUSD", "USDCUSD")}
 
 
 def _num(v):
@@ -401,7 +451,15 @@ def balance(it, lookup=None):
     lookup = lookup or addr_stats
     coin, total, per = it["coin"], 0.0, []
     kinds = dict((it.get("cbal") or {}).get("kinds") or {})
-    for e in it.get("addrs") or []:
+    if not it.get("addrs"):                      # a mistyped address is refused when saving
+        raise CryptoError("No valid address saved. Open this wallet and paste the address again.")
+    seen = set()
+    for e in it["addrs"]:
+        if coin in more.CLEAN and not is_xkey(e):
+            acct = more.account(coin, e)
+            if acct in seen:
+                continue
+            seen.add(acct)
         if is_xkey(e):
             b, used, k = scan_xkey(coin, e, kinds.get(e[-8:]), lookup)
             kinds[e[-8:]] = k

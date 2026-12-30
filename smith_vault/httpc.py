@@ -1,6 +1,6 @@
 """Small outbound HTTPS client on the standard library. Never follows redirects,
 only speaks https, and caps the size of what it reads."""
-import urllib.error, urllib.parse, urllib.request
+import json, urllib.error, urllib.parse, urllib.request
 
 
 class TooLarge(Exception):
@@ -20,12 +20,17 @@ class Resp:
         self.status, self.body, self.ctype, self.location = status, body, ctype, location
 
 
-def get(url, headers=None, params=None, timeout=20, max_bytes=1_000_000):
+def post_json(url, data, timeout=20, max_bytes=1_000_000):
+    """POST with a JSON body, for read-only lookups on services that only answer POST."""
+    return get(url, {"Content-Type": "application/json"}, None, timeout, max_bytes, json.dumps(data).encode())
+
+
+def get(url, headers=None, params=None, timeout=20, max_bytes=1_000_000, data=None):
     if not url.startswith("https://"):
         raise ValueError("Only https addresses are allowed.")
     if params:
         url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers={"User-Agent": "smith-vault", **(headers or {})})
+    req = urllib.request.Request(url, data=data, headers={"User-Agent": "smith-vault", **(headers or {})})
     try:
         r = _opener.open(req, timeout=timeout)
     except urllib.error.HTTPError as e:   # 3xx (not followed), 4xx, 5xx still carry a status

@@ -125,7 +125,7 @@ function render(){
   if(gs){const pc=Math.max(0,Math.min(100,gs)),t=gs.toFixed(1);gb.innerHTML=`<div class="gh"><span class="gt">Gold to silver ratio <small>(ounces of silver that buy one ounce of gold)</small></span><span class="gv">${t} : 1</span></div><div class="gtrack" role="img" aria-label="Gold to silver ratio is ${t} to 1 on a scale of 0 to 100"><i class="gmark" style="left:${pc}%"></i></div><div class="gtick"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>`}
   $('total').textContent=usd(tot);
   const pm=A.filter(i=>i.kind==='bullion').reduce((a,i)=>a+val(i),0),pn=A.filter(i=>i.kind==='coin'||i.kind==='note').reduce((a,i)=>a+val(i),0),pk=A.filter(i=>i.kind==='stock').reduce((a,i)=>a+val(i),0),pc=A.filter(i=>i.kind==='crypto').reduce((a,i)=>a+val(i),0);
-  $('parts').innerHTML=[['Metals','Bullion',pm,'var(--gold)','pmet'],['Numismatic','Coins, paper',pn,'var(--paper)','pnum'],['Private stock','Shares',pk,'var(--stock)','pstk'],['Crypto','Bitcoin, Litecoin',pc,'var(--crypto)','pcry']].map(x=>`<div style="--c:${x[3]}"><small>${x[0]}</small><b id="${x[4]}">${usd(x[2])}</b><small class="pp">${tot?Math.round(x[2]/tot*100):0}% · ${x[1]}</small></div>`).join('');
+  $('parts').innerHTML=[['Metals','Bullion',pm,'var(--gold)','pmet'],['Numismatic','Coins, paper',pn,'var(--paper)','pnum'],['Private stock','Shares',pk,'var(--stock)','pstk'],['Crypto',cryNames(),pc,'var(--crypto)','pcry']].map(x=>`<div style="--c:${x[3]}"><small>${x[0]}</small><b id="${x[4]}">${usd(x[2])}</b><small class="pp">${tot?Math.round(x[2]/tot*100):0}% · ${x[1]}</small></div>`).join('');
   $('sub').innerHTML=`<div><small>Total paid</small><b>${usd(cost)}</b></div><div><small>Gain or loss</small><b class="${g>=0?'up':'down'}">${g>=0?'+':'−'}${usd(Math.abs(g))}</b></div><div><small>Items</small><b>${H.reduce((a,i)=>a+(i.qty||1),0)}</b></div>`+(SD.length?`<div><small>Realized from sales</small><b class="${real>=0?'up':'down'}">${real>=0?'+':'−'}${usd(Math.abs(real))}</b></div>`:'');
   const by={};A.forEach(i=>by[bucket(i)]=(by[bucket(i)]||0)+val(i));
   const keys=Object.keys(META).filter(k=>by[k]);
@@ -588,7 +588,7 @@ function sanitizeBackup(d){
   const num=(v,f=0)=>Number.isFinite(+v)&&v!==null&&v!==''?+v:f,txt=v=>typeof v==='string'?v.slice(0,200):'',ymd=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')?v:'';
   const out=[],seen=new Set();let skipped=0;
   d.items.forEach((r,n)=>{
-    if(!r||typeof r!=='object'||!KINDS.includes(r.kind)||typeof r.name!=='string'||!r.name.trim()||(r.kind==='bullion'&&!METALS.includes(r.metal))||(r.kind==='crypto'&&!['btc','ltc'].includes(r.coin))){skipped++;return}
+    if(!r||typeof r!=='object'||!KINDS.includes(r.kind)||typeof r.name!=='string'||!r.name.trim()||(r.kind==='bullion'&&!METALS.includes(r.metal))||(r.kind==='crypto'&&!CN[r.coin])){skipped++;return}
     let id=Math.floor(num(r.id,0));if(!id||seen.has(id))id=Date.now()+n;while(seen.has(id))id++;seen.add(id);
     const it={id,added:num(r.added,Date.now()),kind:r.kind,name:txt(r.name).trim(),cost:Math.max(0,num(r.cost)),qty:Math.max(1,Math.floor(num(r.qty,1))),date:ymd(r.date),dealer:txt(r.dealer),cert:txt(r.cert),loc:txt(r.loc),notes:txt(r.notes)};
     if(r.kind==='crypto')Object.assign(it,{coin:r.coin,addrs:Array.isArray(r.addrs)?r.addrs.filter(a=>typeof a==='string').slice(0,20):[]});
@@ -873,7 +873,7 @@ const arSt=(g,url)=>{const a=arOf(g,url);return a?';--ar:'+a.toFixed(3):''};
 const arCls=(g,url)=>{const a=arOf(g,url);return a>1?' bar':a>0?' tall':''};
 const ph=i=>{if(i.img)return i.img;const t=typeImg[groupKey(i)];if(t)return t;const nu=nimgUrl(i);if(nu)return nu;const c=MC[bucket(i)],d=`<defs><radialGradient id='g' cx='.35' cy='.3' r='.9'><stop offset='0' stop-color='${c[0]}'/><stop offset='1' stop-color='${c[1]}'/></radialGradient></defs>`;
   if(!i.img&&isBar(i))return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 120'>${d}<polygon points='34,12 166,12 192,44 8,44' fill='${c[0]}'/><rect x='8' y='44' width='184' height='64' rx='6' fill='url(#g)'/><rect x='24' y='56' width='152' height='40' rx='3' fill='none' stroke='${c[1]}' stroke-width='2.5' opacity='.65'/><rect x='46' y='68' width='108' height='5' rx='2' fill='${c[1]}' opacity='.5'/><rect x='64' y='80' width='72' height='5' rx='2' fill='${c[1]}' opacity='.5'/></svg>`).replace(/'/g,'%27');
-  if(i.kind==='crypto')return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>${d}<circle cx='100' cy='100' r='96' fill='url(#g)'/><circle cx='100' cy='100' r='82' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.6'/><text x='100' y='132' text-anchor='middle' font-family='Georgia,serif' font-size='96' font-weight='700' fill='${c[1]}' opacity='.75'>${i.coin==='ltc'?'Ł':'₿'}</text></svg>`).replace(/'/g,'%27');
+  if(i.kind==='crypto')return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>${d}<circle cx='100' cy='100' r='96' fill='url(#g)'/><circle cx='100' cy='100' r='82' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.6'/><text x='100' y='132' text-anchor='middle' font-family='Georgia,serif' font-size='96' font-weight='700' fill='${c[1]}' opacity='.75'>${(MKC[i.coin]||['','₿'])[1]}</text></svg>`).replace(/'/g,'%27');
   if(i.kind==='stock')return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>${d}<rect x='22' y='34' width='156' height='132' rx='8' fill='url(#g)'/><rect x='34' y='46' width='132' height='108' rx='4' fill='none' stroke='${c[1]}' stroke-width='2.5' opacity='.7'/><rect x='56' y='64' width='88' height='7' rx='3' fill='${c[1]}' opacity='.6'/><rect x='68' y='80' width='64' height='5' rx='2' fill='${c[1]}' opacity='.45'/><circle cx='100' cy='120' r='18' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.7'/><path d='M92 120l6 6 11-13' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.7'/></svg>`).replace(/'/g,'%27');
   const b=i.kind==='note'?`<rect x='14' y='50' width='172' height='100' rx='8' fill='url(#g)'/><rect x='26' y='62' width='148' height='76' rx='4' fill='none' stroke='${c[1]}' stroke-width='2' opacity='.7'/><circle cx='100' cy='100' r='24' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.7'/>`:`<circle cx='100' cy='100' r='96' fill='url(#g)'/><circle cx='100' cy='100' r='84' fill='none' stroke='${c[1]}' stroke-width='3' opacity='.6'/><circle cx='100' cy='100' r='62' fill='none' stroke='${c[1]}' stroke-width='2' opacity='.45'/><path d='M100 60l9 26 27 1-21 17 8 27-23-15-23 15 8-27-21-17 27-1z' fill='${c[1]}' opacity='.6'/>`;
   return 'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'>${d}${b}</svg>`).replace(/'/g,'%27')};
@@ -1058,8 +1058,28 @@ document.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest
 /* ---- crypto on a hardware wallet (such as a Ledger). Only public addresses or the account's xpub are entered; the server looks up
    the balance on the blockchain and the price from the source picked in the menu (settings.crypto_src: CoinGecko, Coinbase, Kraken or Bitstamp) every 30 minutes,
    or at the pace picked when adding the first wallet or later in the menu (settings.crypto_sec). Counted in the vault total under Crypto, like private stock. ---- */
-const CN={btc:['Bitcoin','BTC',/^(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/],ltc:['Litecoin','LTC',/^(ltc1[02-9ac-hj-np-z]{11,71}|[LM3][1-9A-HJ-NP-Za-km-z]{25,34})$/]};
-const XKEY=/^(xpub|ypub|zpub|Ltub|Mtub)[1-9A-HJ-NP-Za-km-z]{100,112}$/;
+const EVM=/^0x[0-9a-fA-F]{40}$/;
+const CN={btc:['Bitcoin','BTC',/^(bc1[02-9ac-hj-np-z]{11,71}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/],ltc:['Litecoin','LTC',/^(ltc1[02-9ac-hj-np-z]{11,71}|[LM3][1-9A-HJ-NP-Za-km-z]{25,34})$/],
+  eth:['Ethereum','ETH',EVM],sol:['Solana','SOL',/^[1-9A-HJ-NP-Za-km-z]{32,44}$/],xrp:['XRP','XRP',/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/],
+  doge:['Dogecoin','DOGE',/^[DA9][1-9A-HJ-NP-Za-km-z]{25,34}$/],bch:['Bitcoin Cash','BCH',/^([qp][02-9ac-hj-np-z]{41}|[13][1-9A-HJ-NP-Za-km-z]{25,34})$/],
+  ada:['Cardano','ADA',/^(addr1|stake1)[02-9ac-hj-np-z]{50,110}$/],avax:['Avalanche','AVAX',EVM],link:['Chainlink','LINK',EVM],
+  dot:['Polkadot','DOT',/^[1-9A-HJ-NP-Za-km-z]{46,48}$/],xlm:['Stellar','XLM',/^G[A-Z2-7]{55}$/],usdt:['Tether','USDT',EVM],usdc:['USD Coin','USDC',EVM]};
+const XKEY=/^(xpub|ypub|zpub|Ltub|Mtub|dgub)[1-9A-HJ-NP-Za-km-z]{100,112}$/;
+/* things that can spend coins: extended private keys, Stellar and XRP secrets, raw hex keys, Solana and WIF keys */
+const PRIVK=/^([xyzt]prv|Ltpv|Mtpv|dgpv|S[A-Z2-7]{55}$|s[1-9A-HJ-NP-Za-km-z]{28,30}$|(0x)?[0-9a-fA-F]{64}$|[1-9A-HJ-NP-Za-km-z]{85,90}$|[5KLTQ6][1-9A-HJ-NP-Za-km-z]{50,51}$)/;
+const cryNames=()=>{const n=[...new Set(cryptos().map(i=>(CN[i.coin]||[''])[0]))];return !n.length?'Wallets':n.length<3?n.join(', '):n.length+' coins'};
+/* which account keys a coin takes; the others have one address per account */
+const CXK={btc:/^(xpub|ypub|zpub|Ltub|Mtub)/,ltc:/^(xpub|ypub|zpub|Ltub|Mtub)/,doge:/^(dgub|xpub)/,bch:/^xpub/};
+const isXk=(c,x)=>XKEY.test(x)&&!!CXK[c]&&CXK[c].test(x);
+const BESTX='Best: the account key. In Ledger Live open the account, choose Edit account, then Advanced, and copy the xpub. It covers every address the account uses, including change after you send. A single receive address can miss coins.';
+const ONEA='In Ledger Live open the account, choose Receive, and copy the address. ',ETHN='Counts coins on the main Ethereum network only, not on Base, Arbitrum, Tron or other networks.';
+const CHINT={btc:['xpub… or bc1q…',BESTX],ltc:['xpub… or ltc1q…',BESTX],doge:['dgub… or D…',BESTX.replace('the xpub','the key (it starts with dgub or xpub)')+' Dogecoin is looked up at most every 5 minutes, since its free services are strict.'],bch:['xpub… or bitcoincash:q…',BESTX],
+  eth:['0x…',ONEA+ETHN+' Staked Ether is not counted.'],link:['0x…',ONEA+ETHN],usdt:['0x…',ONEA+ETHN],usdc:['0x…',ONEA+ETHN],
+  avax:['0x…',ONEA+'Use the C-Chain address, which starts with 0x. Staked AVAX is not counted.'],sol:['Solana address',ONEA+'Check it with care: a Solana address has no built-in typo check. Staked SOL is not counted.'],xrp:['r…',ONEA],
+  ada:['addr1… or stake1…',ONEA+'One address is enough: the whole wallet is found from it, staking rewards included.'],dot:['1…',ONEA+'DOT in a nomination pool is not counted.'],xlm:['G…',ONEA]};
+function coinHint(){const c=$('ccoin').value,h=CHINT[c];$('caddrsT').textContent=CXK[c]?'Account key (xpub) or addresses, one per line':'Address (one per line if you have several)';$('caddrs').placeholder=h[0];$('caddrsN').textContent=h[1];$('cname').placeholder='Ledger '+CN[c][0]}
+$('ccoin').innerHTML=Object.entries(CN).map(([k,v])=>`<option value="${k}">${v[0]}${v[0]===v[1]?'':' ('+v[1]+')'}</option>`).join('');
+$('ccoin').addEventListener('change',()=>{coinHint();$('cmsg').textContent=''});
 const camt=i=>{const c=i.cbal||{};return c.amt!=null?(+c.amt).toLocaleString('en-US',{maximumFractionDigits:8})+' '+(CN[i.coin]||['',''])[1]:'balance not checked yet'};
 const cbusy=new Set();let cid=0;
 const CSRCN={coingecko:'CoinGecko',coinbase:'Coinbase',kraken:'Kraken',bitstamp:'Bitstamp'};
@@ -1075,7 +1095,7 @@ function renderCrypto(){
   const st=all.reduce((a,i)=>a+val(i),0);
   $('cry').innerHTML=`<div class="sech"><h2>Crypto<small>${all.length?all.length+(all.length===1?' wallet':' wallets'):'none yet'}</small></h2><div class="r"><button type="button" id="cadd">Add crypto</button>${all.length?`<b id="crytot">${usd(st)}</b>`:''}</div></div>`
    +(all.length?`<div class="grid">${S.map(cryptoCard).join('')}</div>`
-     :`<p class="none">Bitcoin or Litecoin on a hardware wallet such as a Ledger. Use the Add crypto button. The balance is looked up for you, and it counts toward your vault total under Crypto.</p>`);
+     :`<p class="none">Bitcoin, Ethereum, Solana and other coins on a hardware wallet such as a Ledger. Use the Add crypto button. The balance is looked up for you, and it counts toward your vault total under Crypto.</p>`);
 }
 async function checkCrypto(id){
   cbusy.add(+id);renderCrypto();
@@ -1090,17 +1110,17 @@ function openCrypto(id){
   $('cevery').value=String(settings.crypto_sec||1800);$('ceveryLab').hidden=$('ceveryNote').hidden=!!i;   // pace is picked when adding; later in the menu
   const per=i&&i.cbal&&i.cbal.per||[];
   $('cper').innerHTML=per.length?'Last check<table>'+per.map(x=>`<tr><td>${esc(x.e.length>24?x.e.slice(0,10)+'…'+x.e.slice(-8):x.e)}${x.n!=null?' · '+x.n+' used address'+(x.n===1?'':'es'):''}</td><td>${(+x.b).toLocaleString('en-US',{maximumFractionDigits:8})}</td></tr>`).join('')+'</table>':'';
-  $('cdlg').showModal();$(i?'caddrs':'cname').focus();
+  coinHint();$('cdlg').showModal();$(i?'caddrs':'cname').focus();
 }
 function saveCrypto(){
   const name=$('cname').value.trim(),coin=$('ccoin').value,C=CN[coin];
   if(!name){$('cmsg').textContent='Enter a name, such as Ledger Bitcoin.';return}
-  const lines=$('caddrs').value.split(/[\s,]+/).map(x=>x.trim()).filter(Boolean).map(x=>/^(bc1|ltc1)/i.test(x)?x.toLowerCase():x);
-  if(!lines.length){$('cmsg').textContent='Paste at least one address or the account key (xpub).';return}
-  if(/^(xprv|yprv|zprv|tprv|Ltpv|Mtpv)/.test(lines.find(x=>/^(xprv|yprv|zprv|tprv|Ltpv|Mtpv)/.test(x))||'')){$('cmsg').textContent='That is a private key, which can spend your coins. Do not enter it anywhere. Use the xpub instead.';return}
-  const bad=lines.find(x=>!C[2].test(x)&&!XKEY.test(x));
-  if(bad){$('cmsg').textContent='This does not look like a '+C[0]+' address or account key: '+(bad.length>30?bad.slice(0,30)+'…':bad);return}
-  if(lines.length>20){$('cmsg').textContent='Up to 20 addresses. For more, use the account key (xpub).';return}
+  const lines=$('caddrs').value.split(/[\s,]+/).map(x=>x.trim()).filter(Boolean).map(x=>/^(bc1|ltc1|addr1|stake1|bitcoincash:)/i.test(x)?x.toLowerCase():x).map(x=>coin==='bch'?x.replace(/^bitcoincash:/,''):x);
+  if(!lines.length){$('cmsg').textContent=CXK[coin]?'Paste at least one address or the account key (xpub).':'Paste the address.';return}
+  if(lines.some(x=>PRIVK.test(x))){$('cmsg').textContent='That is a private key, which can spend your coins. Do not enter it anywhere. Use '+(CXK[coin]?'the xpub':'the receive address')+' instead.';return}
+  const bad=lines.find(x=>!C[2].test(x)&&!isXk(coin,x));
+  if(bad){$('cmsg').textContent='This does not look like a '+C[0]+(CXK[coin]?' address or account key: ':' address: ')+(bad.length>30?bad.slice(0,30)+'…':bad);return}
+  if(lines.length>20){$('cmsg').textContent='Up to 20 addresses. '+(CXK[coin]?'For more, use the account key (xpub).':'Add another wallet for the rest.');return}
   const f={name,coin,addrs:[...new Set(lines)],cost:Math.max(0,+$('ccost').value||0),date:$('cdate').value||'',notes:$('cnotes').value.trim()};
   const ex=cid?items.find(x=>x.id==cid):null;let id=cid;
   if(ex){if(ex.coin!==f.coin||JSON.stringify(ex.addrs)!==JSON.stringify(f.addrs))delete ex.cbal;Object.assign(ex,f)}
@@ -1150,7 +1170,7 @@ document.addEventListener('click',e=>{const t=e.target;
    (settings.crypto_range), from the same source as the wallets (settings.crypto_src). The server fetches and caches the
    lines (GET /api/crypto/market); the page asks again every minute while open. Touching a line reads the price at that time. ---- */
 const MKR=[['1d','Day','past day','1D'],['7d','Week','past week','1W'],['30d','Month','past month','1M'],['90d','3 Months','past three months','3M'],['1y','Year','past year','1Y'],['5y','5 Years','past five years','5Y']];
-const MKC={btc:['#f2a33a','₿'],eth:['#9aa6f7','Ξ'],ltc:['#a9bcd6','Ł'],sol:['#b993f2','◎'],xrp:['#7fc0de','X'],doge:['#d9b85c','Ð'],ada:['#6c97e6','₳'],avax:['#e87474','A'],link:['#6f8ff0','⬡'],dot:['#e86aa4','●'],bch:['#86c98f','₿'],xlm:['#cfd2dc','✦']};
+const MKC={btc:['#f2a33a','₿'],eth:['#9aa6f7','Ξ'],ltc:['#a9bcd6','Ł'],sol:['#b993f2','◎'],xrp:['#7fc0de','X'],doge:['#d9b85c','Ð'],ada:['#6c97e6','₳'],avax:['#e87474','A'],link:['#6f8ff0','⬡'],dot:['#e86aa4','●'],bch:['#86c98f','₿'],xlm:['#cfd2dc','✦'],usdt:['#6fc3a4','₮'],usdc:['#7ea9e0','$']};
 const MKX=95;     // the line stops a little short of the right edge so the live dot is not cut off
 let mkData=null,mkSig='',mkLoading=false,mkPend=null,mkTimer=null,mkErr='';
 const mkWant=()=>[settings.crypto_src||'kraken',(settings.crypto_watch||[]).join(','),mkPend||settings.crypto_range||'7d'].join('|');
